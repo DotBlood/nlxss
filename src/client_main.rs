@@ -1,6 +1,6 @@
-mod server;
+mod client;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    server::start_nlxss_server().await?;
+    client::start_nlxss_client();
     Ok(())
 }

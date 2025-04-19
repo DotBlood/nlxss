@@ -1,5 +1,6 @@
 use hmac::{Hmac, Mac};
 use log::{error, info, warn};
+use rand::Rng;
 use rand::{rngs::OsRng, RngCore};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -10,8 +11,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::{interval, sleep, Duration};
-use tokio_rustls::rustls::{self, ClientConfig, OwnedTrustAnchor};
+use tokio_rustls::rustls::{self, ClientConfig as RustlsClientConfig, OwnedTrustAnchor, ServerName};
 use tokio_rustls::TlsConnector;
+use dotenvy::dotenv;
+use base64::{engine::general_purpose, Engine as _};
 
 #[cfg(target_os = "linux")]
 use tun_tap::{Iface, Mode};
@@ -19,7 +22,8 @@ use tun_tap::{Iface, Mode};
 #[cfg(target_os = "windows")]
 use wintun::{Session, Wintun};
 
-// Команда от сервера
+use crate::bincode::config::ClientConfig;
+
 #[derive(Serialize, Deserialize)]
 enum ServerCommand {
     FetchUrl {
@@ -29,7 +33,6 @@ enum ServerCommand {
     },
 }
 
-// Ответ клиента
 #[derive(Serialize, Deserialize)]
 enum ClientResponse {
     FetchResult {
@@ -41,7 +44,6 @@ enum ClientResponse {
     },
 }
 
-// Структура токена аутентификации
 #[derive(Serialize, Deserialize)]
 struct AuthToken {
     user_id: String,
@@ -50,7 +52,14 @@ struct AuthToken {
     hmac: [u8; 32],
 }
 
-// Генерация токена с HMAC
+fn get_env_config() -> (std::net::Ipv4Addr, u16, Vec<u8>, String) {
+    let cfg = ClientConfig::from_ini();
+    let hmac_secret = general_purpose::STANDARD
+        .decode(&cfg.hmac_secret)
+        .expect("hmac_secret must be base64");
+    (cfg.server_ip, cfg.server_port, hmac_secret, cfg.user_id)
+}
+
 fn generate_token(user_id: &str, secret: &[u8]) -> AuthToken {
     let mut nonce = [0u8; 32];
     OsRng.fill_bytes(&mut nonce);
@@ -73,7 +82,6 @@ fn generate_token(user_id: &str, secret: &[u8]) -> AuthToken {
     }
 }
 
-// Проверка HMAC команды
 fn verify_command_hmac(command: &ServerCommand, secret: &[u8]) -> bool {
     match command {
         ServerCommand::FetchUrl { url, nonce, hmac } => {
@@ -85,7 +93,6 @@ fn verify_command_hmac(command: &ServerCommand, secret: &[u8]) -> bool {
     }
 }
 
-// Генерация ответа клиента
 fn generate_fetch_result(
     url: &str,
     status: u16,
@@ -108,17 +115,16 @@ fn generate_fetch_result(
     }
 }
 
-// Инициализация Noise Protocol
-fn init_noise() -> Result<Builder<'static>, snow::Error> {
+fn init_noise() -> Result<TransportState, snow::Error> {
     let mut key = vec![0u8; 32];
     OsRng.fill_bytes(&mut key);
-    Builder::new("Noise_XX_25519_ChaChaPoly_BLAKE2s".parse()?)
-        .local_private_key(&key)
-        .build_initiator()
+    let builder = Builder::new("Noise_XX_25519_ChaChaPoly_BLAKE2s".parse()?)
+        .local_private_key(&key);
+    let initiator = builder.build_initiator()?;
+    initiator.into_transport_mode()
 }
 
-// Конфигурация TLS
-fn init_tls_config() -> Arc<ClientConfig> {
+fn init_tls_config() -> Arc<RustlsClientConfig> {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add_trust_anchors(webpki_roots::TLS_SERVER_ROOTS.iter().map(|ta| {
         OwnedTrustAnchor::from_subject_spki_name_constraints(
@@ -127,15 +133,14 @@ fn init_tls_config() -> Arc<ClientConfig> {
             ta.name_constraints.as_ref().map(|nc| nc.to_vec()),
         )
     }));
-    let config = ClientConfig::builder()
+    let config = RustlsClientConfig::builder()
         .with_safe_defaults()
         .with_root_certificates(root_store)
         .with_no_client_auth();
     Arc::new(config)
 }
 
-// Шифрование данных с маскировкой
-fn encrypt_data(
+async fn encrypt_data(
     noise: &mut TransportState,
     data: &[u8],
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -144,7 +149,7 @@ fn encrypt_data(
     padded_data.extend(vec![0u8; padding_len]);
 
     let mut ciphertext = vec![0u8; padded_data.len() + 16];
-    noise.write(&padded_data, &mut ciphertext)?;
+    noise.write_message(&padded_data, &mut ciphertext)?;
 
     let mut packet =
         b"GET /ws HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n".to_vec();
@@ -152,7 +157,6 @@ fn encrypt_data(
     Ok(packet)
 }
 
-// Дешифрование данных
 fn decrypt_data(
     noise: &mut TransportState,
     data: &[u8],
@@ -164,7 +168,7 @@ fn decrypt_data(
     };
 
     let mut plaintext = vec![0u8; payload.len()];
-    let len = noise.read(payload, &mut plaintext)?;
+    let len = noise.read_message(payload, &mut plaintext)?;
     plaintext.truncate(len);
 
     if plaintext.starts_with(b"NOISE") || plaintext.starts_with(b"EMPTY") {
@@ -177,22 +181,20 @@ fn decrypt_data(
     }
 }
 
-// Генерация шума
 async fn send_noise(
-    stream: &mut TcpStream,
+    stream: &mut (impl AsyncWriteExt + Unpin),
     noise: &mut TransportState,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut noise_data = vec![0u8; OsRng.gen_range(100..1000)];
     OsRng.fill_bytes(&mut noise_data);
     let mut noise_packet = b"NOISE".to_vec();
     noise_packet.extend_from_slice(&noise_data);
-    let encrypted_noise = encrypt_data(noise, &noise_packet)?;
+    let encrypted_noise = encrypt_data(noise, &noise_packet).await?;
     stream.write_all(&encrypted_noise).await?;
     sleep(Duration::from_millis(OsRng.gen_range(10..100))).await;
     Ok(())
 }
 
-// Абстракция для TUN-интерфейса
 trait TunInterface {
     fn recv(&self, buffer: &mut [u8]) -> std::io::Result<usize>;
     fn send(&self, buffer: &[u8]) -> std::io::Result<usize>;
@@ -201,60 +203,67 @@ trait TunInterface {
 #[cfg(target_os = "linux")]
 impl TunInterface for Iface {
     fn recv(&self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        self.recv(buffer)
+        Iface::recv(self, buffer)
     }
 
     fn send(&self, buffer: &[u8]) -> std::io::Result<usize> {
-        self.send(buffer)
+        Iface::send(self, buffer)
     }
 }
 
 #[cfg(target_os = "windows")]
 impl TunInterface for Session {
     fn recv(&self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        let packet = self.receive_blocking()?;
-        let len = packet.len().min(buffer.len());
-        buffer[..len].copy_from_slice(&packet[..len]);
-        Ok(len)
+        match self.receive() {
+            Ok(packet) => {
+                let len = packet.len().min(buffer.len());
+                buffer[..len].copy_from_slice(&packet[..len]);
+                Ok(len)
+            }
+            Err(e) => Err(std::io::Error::new(std::io::ErrorKind::Other, e)),
+        }
     }
 
     fn send(&self, buffer: &[u8]) -> std::io::Result<usize> {
-        self.send_packet(buffer)?;
-        Ok(buffer.len())
+        match self.send_packet(&self, &buffer) {
+            Ok(_) => Ok(buffer.len()),
+            Err(e) => Err(std::io::Error::new(std::io::ErrorKind::Other, e)),
+        }
     }
 }
 
-// NLXSS VPN Клиент
-pub async fn start_nlxss_client(
-    user_id: String,
-    hmac_secret: Vec<u8>,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn start_nlxss_client() -> Result<(), Box<dyn std::error::Error>> {
+    dotenv().ok();
     env_logger::init();
+
+    let (server_ip, server_port, hmac_secret, user_id) = get_env_config();
     let tls_config = init_tls_config();
     let connector = TlsConnector::from(tls_config);
-    let stream = TcpStream::connect("your-server-ip:443").await?;
-    let domain = "your-server-domain".try_into()?;
-    let stream = connector.connect(domain, stream).await?;
-    let (mut reader, mut writer) = tokio::io::split(stream.into_inner().0);
+
+    let addr = std::net::SocketAddr::new(server_ip.into(), server_port);
+    let stream = TcpStream::connect(addr).await?;
+    let server_name = ServerName::IpAddress(server_ip.into());
+    let stream = connector.connect(server_name, stream).await?;
+
+    let (mut reader, mut writer) = tokio::io::split(stream);
 
     info!("Подключено к NLXSS серверу!");
 
-    let mut noise = init_noise()?.build_initiator()?;
+    let mut noise = init_noise()?;
     let mut buf = [0u8; 1024];
-    let request = noise.write_message(&[], &mut buf)?;
-    writer.write_all(&request).await?;
+    let request_len = noise.write_message(&[], &mut buf)?;
+    writer.write_all(&buf[..request_len]).await?;
 
     let n = reader.read(&mut buf).await?;
     noise.read_message(&buf[..n], &mut buf)?;
 
     let token = generate_token(&user_id, &hmac_secret);
     let token_bytes = bincode::serialize(&token)?;
-    let encrypted_token = encrypt_data(&mut noise, &token_bytes)?;
+    let encrypted_token = encrypt_data(&mut noise, &token_bytes).await?;
     writer.write_all(&encrypted_token).await?;
 
     let mut noise = noise.into_transport_mode()?;
 
-    // Настройка TUN-интерфейса
     #[cfg(target_os = "linux")]
     let iface: Box<dyn TunInterface> = {
         let iface = Iface::without_packet_info("tun0", Mode::Tun)?;
@@ -288,7 +297,7 @@ pub async fn start_nlxss_client(
                 match result {
                     Ok(n) => {
                         let packet = &buffer[..n];
-                        let encrypted_packet = encrypt_data(&mut noise, packet)?;
+                        let encrypted_packet = encrypt_data(&mut noise, packet).await?;
                         writer.write_all(&encrypted_packet).await?;
                         sleep(Duration::from_millis(OsRng.gen_range(10..50))).await;
                     }
@@ -324,7 +333,7 @@ pub async fn start_nlxss_client(
                                                     let response_bytes = bincode::serialize(&response)?;
                                                     let mut response_packet = b"RESPONSE".to_vec();
                                                     response_packet.extend_from_slice(&response_bytes);
-                                                    let encrypted_response = encrypt_data(&mut noise, &response_packet)?;
+                                                    let encrypted_response = encrypt_data(&mut noise, &response_packet).await?;
                                                     writer.write_all(&encrypted_response).await?;
                                                 }
                                             }
@@ -333,7 +342,10 @@ pub async fn start_nlxss_client(
                                         Err(e) => warn!("Ошибка десериализации команды: {}", e),
                                     }
                                 } else {
-                                    iface.send(&packet)?;
+                                    if let Err(e) = iface.send(&packet) {
+                                        error!("Ошибка отправки в TUN: {}", e);
+                                        break;
+                                    }
                                 }
                             }
                             None => {}

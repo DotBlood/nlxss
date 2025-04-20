@@ -1,3 +1,7 @@
-pub mod server;
+pub mod config;
+pub mod features;
+pub mod net;
+pub mod protocol;
 
-pub use server::start_nlxss_server;
+// Re-export the main server function from its new location
+pub use net::server::start_nlxss_server;

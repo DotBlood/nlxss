@@ -160,7 +160,7 @@ impl VpnPacket {
         }
     }
 
-    /// Parse an IPv4 packet
+    /// Parse an IPv4 packet with improved error handling and validation
     fn parse_ipv4_packet(data: &[u8]) -> Result<Self, PacketError> {
         if data.len() < 20 {
             return Err(PacketError::PacketTooSmall);
@@ -168,8 +168,22 @@ impl VpnPacket {
 
         // Extract header length (IHL)
         let header_len = ((data[0] & 0x0F) * 4) as usize;
+        if header_len < 20 {
+            return Err(PacketError::InvalidFormat(format!("Invalid IPv4 header length: {}", header_len)));
+        }
+        
         if data.len() < header_len {
             return Err(PacketError::PacketTooSmall);
+        }
+
+        // Extract total packet length from IP header
+        let total_len = u16::from_be_bytes([data[2], data[3]]) as usize;
+        if total_len > data.len() {
+            // Packet is truncated
+            return Err(PacketError::InvalidFormat(format!(
+                "IPv4 packet truncated: claimed {} bytes, got {} bytes", 
+                total_len, data.len()
+            )));
         }
 
         // Extract source and destination IP addresses
@@ -183,8 +197,27 @@ impl VpnPacket {
         // Protocol field is at offset 9
         let protocol = data[9];
         
-        // Extract payload
-        let payload = Bytes::copy_from_slice(&data[header_len..]);
+        // Validate IP header checksum if needed
+        let calc_checksum = Self::calculate_ipv4_checksum(&data[0..header_len]);
+        let header_checksum = u16::from_be_bytes([data[10], data[11]]);
+        
+        if header_checksum != 0 && calc_checksum != 0 {
+            // Some devices set checksum to 0 for offloading, otherwise checksums should match
+            return Err(PacketError::InvalidFormat(format!(
+                "IPv4 checksum mismatch: expected {:04x}, found {:04x}", 
+                calc_checksum, header_checksum
+            )));
+        }
+        
+        // Extract payload (only use data up to the total_len)
+        let payload = if header_len <= total_len {
+            Bytes::copy_from_slice(&data[header_len..total_len])
+        } else {
+            // Something is wrong with the header
+            return Err(PacketError::InvalidFormat(
+                "IPv4 header length exceeds total packet length".to_string()
+            ));
+        };
         
         // Store original header for reconstruction
         let original_header = Bytes::copy_from_slice(&data[0..header_len]);
@@ -200,10 +233,27 @@ impl VpnPacket {
         })
     }
 
-    /// Parse an IPv6 packet
+    /// Parse an IPv6 packet with improved error handling and validation
     fn parse_ipv6_packet(data: &[u8]) -> Result<Self, PacketError> {
+        // Check if IPv6 support is enabled
+        if !cfg!(feature = "ipv6_support") {
+            return Err(PacketError::UnsupportedIpVersion);
+        }
+
         if data.len() < 40 {
             return Err(PacketError::PacketTooSmall);
+        }
+
+        // Extract payload length from IPv6 header
+        let payload_len = u16::from_be_bytes([data[4], data[5]]) as usize;
+        let expected_len = 40 + payload_len;
+        
+        if data.len() < expected_len {
+            // Packet is truncated
+            return Err(PacketError::InvalidFormat(format!(
+                "IPv6 packet truncated: expected {} bytes, got {} bytes", 
+                expected_len, data.len()
+            )));
         }
 
         // Extract source IP
@@ -220,7 +270,7 @@ impl VpnPacket {
         let protocol = data[6];
         
         // Extract payload
-        let payload = Bytes::copy_from_slice(&data[40..]);
+        let payload = Bytes::copy_from_slice(&data[40..40+payload_len]);
         
         // Store original header for reconstruction
         let original_header = Bytes::copy_from_slice(&data[0..40]);
@@ -237,11 +287,42 @@ impl VpnPacket {
     }
 
     /// Convert the packet back to bytes to be sent through the TUN device
+    /// This function handles both IPv4 and IPv6 packets with proper checksum calculation
     pub fn to_bytes(&self) -> Result<Bytes, PacketError> {
         // If we have the original header, we can use it for more accurate reconstruction
         if let Some(header) = &self.original_header {
             let mut buffer = BytesMut::with_capacity(header.len() + self.payload.len());
+            
+            // Copy the original header
             buffer.extend_from_slice(header);
+            
+            // For IPv4, update the length and recalculate checksum
+            if let IpAddr::V4(_) = self.source_ip {
+                if header.len() >= 4 {
+                    // Update total length in header
+                    let total_len = (header.len() + self.payload.len()) as u16;
+                    buffer[2] = (total_len >> 8) as u8;
+                    buffer[3] = (total_len & 0xFF) as u8;
+                    
+                    // Clear existing checksum
+                    buffer[10] = 0;
+                    buffer[11] = 0;
+                    
+                    // Recalculate checksum
+                    let new_checksum = Self::calculate_ipv4_checksum(&buffer[0..header.len()]);
+                    buffer[10] = (new_checksum >> 8) as u8;
+                    buffer[11] = (new_checksum & 0xFF) as u8;
+                }
+            } else if let IpAddr::V6(_) = self.source_ip {
+                if header.len() >= 6 {
+                    // Update payload length in IPv6 header
+                    let payload_len = self.payload.len() as u16;
+                    buffer[4] = (payload_len >> 8) as u8;
+                    buffer[5] = (payload_len & 0xFF) as u8;
+                }
+            }
+            
+            // Add payload
             buffer.extend_from_slice(&self.payload);
             return Ok(buffer.freeze());
         }
@@ -261,7 +342,7 @@ impl VpnPacket {
                     buffer.put_u16(total_len as u16);
                     
                     buffer.put_u16(0); // Identification
-                    buffer.put_u16(0); // Flags and fragment offset
+                    buffer.put_u16(0x4000); // Don't fragment flag, offset 0
                     buffer.put_u8(64); // TTL
                     buffer.put_u8(self.protocol); // Protocol
                     
@@ -282,46 +363,41 @@ impl VpnPacket {
                     
                     Ok(buffer.freeze())
                 } else {
-                    Err(PacketError::InvalidFormat)
+                    Err(PacketError::InvalidFormat("Source is IPv4 but destination is IPv6".to_string()))
                 }
             },
-            IpAddr::V6(_) => {
-                // Since TODO specifies "servers only by ipv4",
-                // we need to handle IPv6 packets appropriately
-                if cfg!(feature = "ipv6_support") {
-                    // If IPv6 is supported in the future, implement here
+            IpAddr::V6(src_v6) => {
+                // Check if IPv6 is supported
+                if !cfg!(feature = "ipv6_support") {
+                    return Err(PacketError::UnsupportedIpVersion);
+                }
+                
+                if let IpAddr::V6(dst_v6) = self.destination_ip {
                     let mut buffer = BytesMut::with_capacity(40 + self.payload.len());
                     
-                    if let IpAddr::V6(src_v6) = self.source_ip {
-                        if let IpAddr::V6(dst_v6) = self.destination_ip {
-                            // IPv6 header (40 bytes)
-                            // Version (4 bits) + Traffic Class (8 bits) + Flow Label (20 bits)
-                            buffer.put_u32(0x60000000); // Version 6
-                            
-                            // Payload Length (16 bits)
-                            buffer.put_u16(self.payload.len() as u16);
-                            
-                            // Next Header (8 bits)
-                            buffer.put_u8(self.protocol);
-                            
-                            // Hop Limit (8 bits)
-                            buffer.put_u8(64);
-                            
-                            // Source and Destination Addresses (16 bytes each)
-                            buffer.extend_from_slice(&src_v6.octets());
-                            buffer.extend_from_slice(&dst_v6.octets());
-                            
-                            // Add payload
-                            buffer.extend_from_slice(&self.payload);
-                            
-                            return Ok(buffer.freeze());
-                        }
-                    }
+                    // IPv6 header (40 bytes)
+                    // Version (4 bits) + Traffic Class (8 bits) + Flow Label (20 bits)
+                    buffer.put_u32(0x60000000); // Version 6, 0 for Traffic Class and Flow Label
                     
-                    Err(PacketError::InvalidFormat)
+                    // Payload Length (16 bits)
+                    buffer.put_u16(self.payload.len() as u16);
+                    
+                    // Next Header (8 bits)
+                    buffer.put_u8(self.protocol);
+                    
+                    // Hop Limit (8 bits)
+                    buffer.put_u8(64);
+                    
+                    // Source and Destination Addresses (16 bytes each)
+                    buffer.extend_from_slice(&src_v6.octets());
+                    buffer.extend_from_slice(&dst_v6.octets());
+                    
+                    // Add payload
+                    buffer.extend_from_slice(&self.payload);
+                    
+                    Ok(buffer.freeze())
                 } else {
-                    // Return unsupported IP version error when in IPv4-only mode
-                    Err(PacketError::UnsupportedIpVersion)
+                    Err(PacketError::InvalidFormat("Source is IPv6 but destination is IPv4".to_string()))
                 }
             }
         }

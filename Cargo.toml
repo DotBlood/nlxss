@@ -30,6 +30,7 @@ serde_json = "1.0.140"
 tokio_smux = "0.2"
 time = "0.3"
 flate2 = "1.0"
+httpdate = "1.0"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full", "macros"] }
@@ -37,7 +38,13 @@ assert_matches = "1.5"
 
 # Platform-specific dependencies
 [target.'cfg(target_family = "unix")'.dependencies]
-tun-tap = "0.1.4"
+tun-tap = { version = "0.1.4", optional = true }
+
+# Windows-specific dependencies
+[target.'cfg(target_os = "windows")'.dependencies]
+wintun = { version = "0.3", optional = true }
+winapi = { version = "0.3", features = ["handleapi", "winnt", "ws2def", "netioapi", "iphlpapi"] }
+windows-sys = { version = "0.48", features = ["Win32_NetworkManagement_IpHelper"] }
 
 [[bin]]
 name = "server"
@@ -45,5 +52,6 @@ path = "src/server_main.rs"
 required-features = ["server_features"]
 
 [features]
-default = []
+default = ["server_features"]
 server_features = ["tun-tap"]
+ipv6_support = []

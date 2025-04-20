@@ -121,8 +121,11 @@ pub struct TunInterface {
     #[cfg(target_os = "linux")]
     tun: Arc<Mutex<Iface>>,
     
-    #[cfg(not(target_os = "linux"))]
-    _placeholder: (), // Placeholder for non-Linux platforms
+    #[cfg(target_os = "windows")]
+    tun: Arc<Mutex<crate::server::net::tunnel::TunDevice>>,
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    _placeholder: (), // Placeholder for unsupported platforms
     
     name: String,
     mtu: u16,
@@ -158,7 +161,41 @@ impl TunInterface {
             })
         }
         
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
+        {
+            match crate::server::net::tunnel::TunDevice::new(name) {
+                Ok(tun) => {
+                    info!("Created Windows TUN interface: {}", name);
+                    
+                    // Set MTU if needed (would need to use netsh or similar)
+                    if mtu > 0 {
+                        use std::process::Command;
+                        let output = Command::new("netsh")
+                            .args(&["interface", "ipv4", "set", "subinterface", name, 
+                                  "mtu", &mtu.to_string(), "store=persistent"])
+                            .output()?;
+                        
+                        if !output.status.success() {
+                            let error = String::from_utf8_lossy(&output.stderr);
+                            warn!("Failed to set MTU on {}: {}", name, error);
+                        } else {
+                            info!("Set MTU {} on interface {}", mtu, name);
+                        }
+                    }
+                    
+                    Ok(Self {
+                        tun: Arc::new(Mutex::new(tun)),
+                        name: name.to_string(),
+                        mtu,
+                    })
+                },
+                Err(e) => {
+                    Err(io::Error::new(io::ErrorKind::Other, format!("Failed to create Windows TUN device: {}", e)))
+                }
+            }
+        }
+        
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
             warn!("TUN interface creation not supported on this platform");
             Ok(Self {
@@ -188,7 +225,19 @@ impl TunInterface {
             }
         }
         
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
+        {
+            let mut tun = self.tun.lock().await;
+            match tun.read_packet() {
+                Ok(bytes) => Ok(bytes.to_vec()),
+                Err(e) => {
+                    error!("Error reading from Windows TUN interface: {}", e);
+                    Err(io::Error::new(io::ErrorKind::Other, format!("TUN read error: {}", e)))
+                }
+            }
+        }
+        
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
             Err(io::Error::new(io::ErrorKind::Unsupported, "TUN interface not supported on this platform"))
         }
@@ -208,7 +257,33 @@ impl TunInterface {
             }
         }
         
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
+        {
+            use bytes::Bytes;
+            use crate::server::net::packet::VpnPacket;
+            
+            let mut tun = self.tun.lock().await;
+            
+            // Create a VPN packet from the raw bytes
+            // This is a bit inefficient but allows us to use the existing API
+            match VpnPacket::from_tun_packet(packet) {
+                Ok(vpn_packet) => {
+                    match tun.write_packet(&vpn_packet) {
+                        Ok(size) => Ok(size),
+                        Err(e) => {
+                            error!("Error writing to Windows TUN interface: {}", e);
+                            Err(io::Error::new(io::ErrorKind::Other, format!("TUN write error: {}", e)))
+                        }
+                    }
+                },
+                Err(e) => {
+                    error!("Error parsing packet for Windows TUN write: {}", e);
+                    Err(io::Error::new(io::ErrorKind::InvalidData, format!("Invalid packet: {}", e)))
+                }
+            }
+        }
+        
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
             Err(io::Error::new(io::ErrorKind::Unsupported, "TUN interface not supported on this platform"))
         }

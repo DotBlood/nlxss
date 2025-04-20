@@ -1,23 +1,11 @@
 use bytes::{BufMut, BytesMut};
 use rand::{rngs::OsRng, Rng, RngCore};
-use snow::{Builder, HandshakeState, TransportState, params::NoiseParams};
 use std::error::Error;
 use std::sync::Arc;
 use tokio::sync::MutexGuard;
 use thiserror::Error;
 use crate::server::config::types::NlxssServerConfig; // Update path
-
-#[derive(Debug, Error)] // Add Error derive
-pub enum NoiseError {
-    #[error("Snow error: {0}")]
-    Snow(#[from] snow::Error),
-    #[error("Buffer too small for Noise operation")]
-    BufferTooSmall,
-    #[error("Invalid or missing obfuscation header")] 
-    InvalidHeader,
-    #[error("IO error: {0}")]
-    Io(#[from] std::io::Error),
-}
+use crate::core::crypto::{NoiseWrapper, CryptoError};
 
 // Define different header types for obfuscation
 #[derive(Clone, Copy, Debug)]
@@ -50,46 +38,12 @@ impl ObfuscationHeader {
     }
 }
 
-pub struct NoiseConfig {
-    pub key: Arc<Vec<u8>>,
-    pub params: NoiseParams, // Store params directly
-}
-
-impl NoiseConfig {
-    pub fn new() -> Self {
-        let mut key = vec![0u8; 32];
-        OsRng.fill_bytes(&mut key);
-        // Use consistent parameters: XX, Curve25519, ChaChaPoly, BLAKE2s
-        let params: NoiseParams = "Noise_XX_25519_ChaChaPoly_BLAKE2s".parse().unwrap();
-        Self {
-            key: Arc::new(key),
-            params,
-        }
-    }
-
-    // Builder for Initiator (Client)
-    pub fn build_initiator(&self) -> Result<HandshakeState, NoiseError> {
-        Ok(Builder::new(self.params.clone())
-            .local_private_key(&self.key)
-            // .remote_public_key(&server_static_public_key) // Needed for IK, not XX initially
-            .build_initiator()?)
-    }
-
-    // Builder for Responder (Server)
-    pub fn build_responder(&self) -> Result<HandshakeState, NoiseError> {
-        // TODO: заменить [0u8;32] на настоящий приватный ключ сервера
-        let builder = Builder::new(self.params.clone())
-            .local_private_key(&[0u8; 32]);
-        Ok(builder.build_responder()?)
-    }
-}
-
 // Encrypt data using the transport state, adding padding and obfuscation header
 pub fn encrypt_data(
-    noise: &mut TransportState,
+    noise: &mut NoiseWrapper,
     data: &[u8],
     header_type: ObfuscationHeader,
-) -> Result<BytesMut, NoiseError> {
+) -> Result<BytesMut, CryptoError> {
     // 1. Add random padding (variable length)
     let padding_len = OsRng.gen_range(16..128); // Example range for padding
     let padded_data_len = data.len() + padding_len;
@@ -116,9 +70,9 @@ pub fn encrypt_data(
 
 // Decrypt data using the transport state, removing potential obfuscation header and padding
 pub fn decrypt_data(
-    noise: &mut TransportState,
+    noise: &mut NoiseWrapper,
     received_packet: &[u8],
-) -> Result<Option<BytesMut>, NoiseError> {
+) -> Result<Option<BytesMut>, CryptoError> {
     // 1. Attempt to identify and strip a known header
     let payload = if let Some(header_end_pos) = ObfuscationHeader::find_header_end(received_packet) {
         // Check if it matches *any* known server/client header pattern before stripping
@@ -174,10 +128,10 @@ pub fn decrypt_data(
 // Helper function specifically for decrypting handshake messages
 // Handshake messages don't have obfuscation headers or padding
 pub fn decrypt_handshake_message(
-    noise: &mut HandshakeState,
+    noise: &mut NoiseWrapper,
     message: &[u8],
     payload_buf: &mut [u8], // Provide buffer for potential payload
-) -> Result<usize, NoiseError> {
+) -> Result<usize, CryptoError> {
     let len = noise.read_message(message, payload_buf)?;
     Ok(len)
 }
@@ -185,27 +139,27 @@ pub fn decrypt_handshake_message(
 // Helper function specifically for encrypting handshake messages
 // Handshake messages don't have obfuscation headers or padding
 pub fn encrypt_handshake_message(
-    noise: &mut HandshakeState,
+    noise: &mut NoiseWrapper,
     payload: &[u8],
     message_buf: &mut [u8], // Provide buffer for ciphertext
-) -> Result<usize, NoiseError> {
+) -> Result<usize, CryptoError> {
     let len = noise.write_message(payload, message_buf)?;
     Ok(len)
 }
 
 // Async version of decrypt_data that takes a MutexGuard
 pub async fn decrypt_data_async<'a>(
-    noise: &mut MutexGuard<'a, TransportState>,
+    noise: &mut MutexGuard<'a, NoiseWrapper>,
     received_packet: &[u8],
-) -> Result<Option<BytesMut>, NoiseError> {
+) -> Result<Option<BytesMut>, CryptoError> {
     decrypt_data(&mut **noise, received_packet)
 }
 
 // Async version of encrypt_data that takes a MutexGuard
 pub async fn encrypt_data_async<'a>(
-    noise: &mut MutexGuard<'a, TransportState>,
+    noise: &mut MutexGuard<'a, NoiseWrapper>,
     data: &[u8],
     header_type: ObfuscationHeader,
-) -> Result<BytesMut, NoiseError> {
+) -> Result<BytesMut, CryptoError> {
     encrypt_data(&mut **noise, data, header_type)
 }

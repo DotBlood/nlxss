@@ -48,8 +48,12 @@ windows-sys = { version = "0.48", features = ["Win32_NetworkManagement_IpHelper"
 
 [[bin]]
 name = "server"
-path = "src/server_main.rs"
+path = "src/bin/server.rs"
 required-features = ["server_features"]
+
+[[bin]]
+name = "client"
+path = "src/bin/client.rs"
 
 [features]
 default = ["server_features"]

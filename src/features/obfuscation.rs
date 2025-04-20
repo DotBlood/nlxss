@@ -11,6 +11,7 @@ use rand::Rng;
 use thiserror::Error;
 use tracing::{debug, trace};
 
+// Удалено: теперь используйте core::obfuscation::*
 /// Структура для хранения заголовка-обфускатора данных
 #[derive(Debug, Clone, Zeroize, ZeroizeOnDrop)]
 pub struct ObfuscationHeader {
@@ -237,7 +238,7 @@ impl TrafficObfuscator {
         
         let mut buf = BytesMut::with_capacity(data.len() + padding_size + 200); // Extra space for headers
         
-        if is_response {
+        if (is_response) {
             // HTTP Response camouflage
             buf.put_slice(b"HTTP/1.1 200 OK\r\n");
             buf.put_slice(b"Server: nginx/1.20.0\r\n");
@@ -247,13 +248,13 @@ impl TrafficObfuscator {
             buf.put_slice(b"Connection: keep-alive\r\n");
             
             // Add some random headers
-            if rng.gen_bool(0.7) {
+            if (rng.gen_bool(0.7)) {
                 buf.put_slice(b"Cache-Control: max-age=3600\r\n");
             }
-            if rng.gen_bool(0.5) {
+            if (rng.gen_bool(0.5)) {
                 buf.put_slice(b"X-Frame-Options: SAMEORIGIN\r\n");
             }
-            if rng.gen_bool(0.6) {
+            if (rng.gen_bool(0.6)) {
                 buf.put_slice(b"X-Content-Type-Options: nosniff\r\n");
             }
         } else {
@@ -266,10 +267,10 @@ impl TrafficObfuscator {
             buf.put_slice(b"Accept: */*\r\n");
             buf.put_slice(b"User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36\r\n");
             
-            if rng.gen_bool(0.6) {
+            if (rng.gen_bool(0.6)) {
                 buf.put_slice(b"Accept-Language: en-US,en;q=0.9\r\n");
             }
-            if rng.gen_bool(0.5) {
+            if (rng.gen_bool(0.5)) {
                 buf.put_slice(b"Accept-Encoding: gzip, deflate, br\r\n");
             }
         }
@@ -281,7 +282,7 @@ impl TrafficObfuscator {
         buf.put_slice(data);
         
         // Add padding
-        if padding_size > 0 {
+        if (padding_size > 0) {
             let mut padding = vec![0u8; padding_size];
             rng.fill(&mut padding[..]);
             buf.put_slice(&padding);
@@ -302,9 +303,9 @@ impl TrafficObfuscator {
         buf.put_u8(0x82);
         
         // Mask bit (0 for server frames) | Length
-        if total_len < 126 {
+        if (total_len < 126) {
             buf.put_u8(total_len as u8);
-        } else if total_len <= 65535 {
+        } else if (total_len <= 65535) {
             buf.put_u8(126);
             buf.put_u16(total_len as u16);
         } else {
@@ -316,7 +317,7 @@ impl TrafficObfuscator {
         buf.put_slice(data);
         
         // Add padding
-        if padding_size > 0 {
+        if (padding_size > 0) {
             let mut padding = vec![0u8; padding_size];
             rng.fill(&mut padding[..]);
             buf.put_slice(&padding);
@@ -356,7 +357,7 @@ impl TrafficObfuscator {
         buf.put_slice(data);
         
         // Add padding
-        if padding_size > 0 {
+        if (padding_size > 0) {
             let mut padding = vec![0u8; padding_size];
             rng.fill(&mut padding[..]);
             buf.put_slice(&padding);
@@ -442,7 +443,7 @@ pub fn obfuscate_packet_size(data: &[u8]) -> Vec<u8> {
 
 /// Деобфускация пакета, удаление мусорных данных
 pub fn deobfuscate_packet(data: &[u8]) -> Option<Vec<u8>> {
-    if data.len() < 14 { // минимум 2 байта размер + 12 байт nonce
+    if (data.len() < 14) { // минимум 2 байта размер + 12 байт nonce
         return None;
     }
     
@@ -453,7 +454,7 @@ pub fn deobfuscate_packet(data: &[u8]) -> Option<Vec<u8>> {
     let payload_start = 14; // 2 байта размер + 12 байт nonce
     let payload_end = data.len() - padding_size;
     
-    if payload_end <= payload_start || payload_end > data.len() {
+    if (payload_end <= payload_start || payload_end > data.len()) {
         return None;
     }
     
@@ -560,7 +561,7 @@ impl ObfuscationHandler {
     
     /// Add padding to data
     fn add_padding(&self, data: &[u8]) -> Result<Bytes, ObfuscationError> {
-        let padding_size = if self.settings.randomize_padding {
+        let padding_size = if (self.settings.randomize_padding) {
             let mut rng = rand::thread_rng();
             rng.gen_range(self.settings.min_padding..=self.settings.max_padding)
         } else {
@@ -588,14 +589,14 @@ impl ObfuscationHandler {
     
     /// Remove padding from data
     fn remove_padding(&self, data: Bytes) -> Result<Bytes, ObfuscationError> {
-        if data.len() < 4 {
+        if (data.len() < 4) {
             return Err(ObfuscationError::InvalidFormat("Data too short to contain size header".into()));
         }
         
         // Extract original data size
         let original_size = u32::from_be_bytes([data[0], data[1], data[2], data[3]]) as usize;
         
-        if data.len() < 4 + original_size {
+        if (data.len() < 4 + original_size) {
             return Err(ObfuscationError::InvalidFormat(format!(
                 "Data too short: expected at least {} bytes, got {}",
                 4 + original_size, 
@@ -619,13 +620,13 @@ impl ObfuscationHandler {
         let mut buffer = BytesMut::new();
         
         // Write message type
-        buffer.put_u8(if is_response { 1 } else { 0 });
+        buffer.put_u8(if (is_response) { 1 } else { 0 });
         
         // Placeholder for data size (will be filled later)
         buffer.put_u32(0);
         
         // Create HTTP headers
-        let (headers, body_prefix, body_suffix) = if is_response {
+        let (headers, body_prefix, body_suffix) = if (is_response) {
             // HTTP response
             let status = rng.gen_range(200..=299); // Success status codes
             let headers = format!(
@@ -686,7 +687,7 @@ impl ObfuscationHandler {
     
     /// Extract real data from HTTP obfuscated traffic
     fn http_deobfuscate(&self, data: Bytes) -> Result<Bytes, ObfuscationError> {
-        if data.len() < 5 {
+        if (data.len() < 5) {
             return Err(ObfuscationError::InvalidFormat("Data too short to contain header".into()));
         }
         
@@ -694,7 +695,7 @@ impl ObfuscationHandler {
         let _is_response = data[0] == 1;
         let data_size = u32::from_be_bytes([data[1], data[2], data[3], data[4]]) as usize;
         
-        if data.len() < 5 + data_size {
+        if (data.len() < 5 + data_size) {
             return Err(ObfuscationError::InvalidFormat(format!(
                 "Data too short: expected at least {} bytes, got {}",
                 5 + data_size,
@@ -704,7 +705,7 @@ impl ObfuscationHandler {
         
         // Find the start of HTTP body (after \r\n\r\n)
         let headers_end = find_headers_end(&data[5..]);
-        if headers_end == 0 {
+        if (headers_end == 0) {
             return Err(ObfuscationError::InvalidFormat("Invalid HTTP headers".into()));
         }
         
@@ -712,7 +713,7 @@ impl ObfuscationHandler {
         let body_start = 5 + headers_end;
         let http_end = body_start + data_size - headers_end;
         
-        if http_end > data.len() {
+        if (http_end > data.len()) {
             return Err(ObfuscationError::InvalidFormat("Invalid data size".into()));
         }
         
@@ -725,8 +726,8 @@ fn find_headers_end(data: &[u8]) -> usize {
     let mut i = 0;
     let len = data.len();
     
-    while i + 3 < len {
-        if data[i] == b'\r' && data[i + 1] == b'\n' && data[i + 2] == b'\r' && data[i + 3] == b'\n' {
+    while (i + 3 < len) {
+        if (data[i] == b'\r' && data[i + 1] == b'\n' && data[i + 2] == b'\r' && data[i + 3] == b'\n') {
             return i + 4;
         }
         i += 1;

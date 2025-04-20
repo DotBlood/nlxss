@@ -13,6 +13,9 @@ use tracing::{error, info, warn};
 #[cfg(target_os = "linux")]
 use tun_tap::{Iface, Mode};
 
+use crate::core::crypto::{NoiseWrapper, CryptoError};
+use crate::core::obfuscation::ObfuscationHeader;
+
 pub type SharedWriter = Arc<Mutex<WriteHalf<TlsStream<TcpStream>>>>;
 pub type SharedNoise = Arc<Mutex<snow::TransportState>>;
 

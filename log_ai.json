@@ -1,0 +1,7 @@
+{
+  "timestamp": "2025-04-20T12:20:00Z",
+  "module": "reorg",
+  "action": "implemented",
+  "status": "ok",
+  "details": "Точка входа сервера перенесена в src/bin/server.rs, main.rs очищен, добавлена заготовка клиента, Cargo.toml обновлён для поддержки нескольких бинарников."
+}

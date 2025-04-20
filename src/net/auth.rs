@@ -1,10 +1,8 @@
 use std::env;
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
 use secrecy::{ExposeSecret, Secret};
-use thiserror::Error;
 use tracing::{debug, error, info, warn};
 use base64::{Engine as _, engine::general_purpose};
+use crate::core::crypto::{HmacAuth, CryptoError};
 
 /// Authentication errors
 #[derive(Debug, Error)]
@@ -128,7 +126,7 @@ impl AuthHandler {
     /// Generate HMAC for authentication
     fn generate_hmac(&self, data: &[u8]) -> Result<Vec<u8>, AuthError> {
         // Create HMAC-SHA256
-        let mut mac = Hmac::<Sha256>::new_from_slice(self.secret.expose_secret())
+        let mut mac = HmacAuth::new_from_slice(self.secret.expose_secret())
             .map_err(|_| AuthError::AuthFailed("Failed to create HMAC".into()))?;
         
         // Update with data

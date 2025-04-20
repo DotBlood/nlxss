@@ -10,10 +10,14 @@ pub mod websocket_emulation;
 
 // Re-export main types for easier access
 pub use certificates::CertificateManager;
-pub use compression::{CompressionAlgorithm, CompressionHandler, CompressionLevel};
+pub use compression::{CompressionHandler, CompressionLevel};
 pub use ja3_evasion::{Ja3Evasion, BrowserType};
-pub use obfuscation::{TrafficObfuscator, ObfuscationHandler, ObfuscationSettings, ObfuscationType};
 pub use websocket_emulation::{WebSocketEmulator, WebSocketHandshake};
+
+// Используйте core::{compression, obfuscation, metrics} для базовых сервисов
+pub use crate::core::compression::{CompressionAlgorithm};
+pub use crate::core::obfuscation::{ObfuscationHandler, ObfuscationSettings, ObfuscationType};
+pub use crate::core::metrics::MetricsCollector;
 
 // Feature configuration struct
 pub struct FeatureConfig {

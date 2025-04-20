@@ -3,33 +3,33 @@
 ## Completed Features
 
 ### Security Features
-- ✅ HMAC-based authentication system
-- ✅ TLS obfuscation with JA3 fingerprint evasion
-- ✅ Automatic certificate generation and management
-- ✅ Certificate validation and loading
-- ✅ Traffic obfuscation with multiple strategies:
-  - HTTP header emulation
-  - Custom binary protocol
-  - WebSocket emulation
-  - Traffic padding for size hiding
+-  HMAC-based authentication system
+-  TLS obfuscation with JA3 fingerprint evasion
+-  Automatic certificate generation and management
+-  Certificate validation and loading
+-  Traffic obfuscation with multiple strategies:
+- HTTP header emulation
+- Custom binary protocol
+- WebSocket emulation
+- Traffic padding for size hiding
 
 ### Networking Features
-- ✅ Command system for connection management
+  - Command system for connection management
   - Connect command
   - Reconnect command
   - Close command
   - Success/Error responses
   - Ping/Pong keepalive
-- ✅ Server rate limiting for connections
-- ✅ Traffic compression using zlib
-- ✅ Metrics collection and reporting
+  - Server rate limiting for connections
+  - Traffic compression using zlib
+  - Metrics collection and reporting
 
 ### Architecture Improvements
-- ✅ Modular code structure with clear responsibilities
-- ✅ Feature-based architecture allowing for selective enabling/disabling
-- ✅ Configuration via environment variables
-- ✅ Error handling throughout the codebase
-- ✅ Unit tests for key components
+-  Modular code structure with clear responsibilities
+-  Feature-based architecture allowing for selective enabling/disabling
+-  Configuration via environment variables
+-  Error handling throughout the codebase
+-  Unit tests for key components
 
 ## In Progress Features
 - 🟡 Complete tunnel implementation

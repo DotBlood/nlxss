@@ -29,9 +29,12 @@ use rustls::{Certificate, PrivateKey, ServerConfig};
 use tracing::debug;
 
 use crate::server::config::ServerConfig as NlxssConfig;
+use crate::core::compression::CompressionAlgorithm;
+use crate::core::obfuscation::{ObfuscationHandler, ObfuscationSettings};
+use crate::core::metrics::MetricsCollector;
 use crate::server::features::{
-    CertificateManager, CompressionHandler, FeatureConfig, 
-    Ja3Evasion, MetricsCollector, ObfuscationHandler, ObfuscationSettings, 
+    CertificateManager, FeatureConfig, 
+    Ja3Evasion, 
     TrafficObfuscator, WebSocketEmulator
 };
 use crate::server::net::auth::{AuthError, AuthHandler};

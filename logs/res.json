@@ -1,0 +1,48 @@
+[
+  {
+    "timestamp": "2025-04-23T10:00:00Z",
+    "action": "Начало работы над проектом nlxss.",
+    "details": "Создание структуры проекта, добавление зависимостей."
+  },
+  {
+    "timestamp": "2025-04-23T10:15:00Z",
+    "action": "Реализация базовых криптографических функций.",
+    "details": "Добавлены функции для AES-GCM, X25519, Poly1305 в utils/crypto."
+  },
+  {
+    "timestamp": "2025-04-23T10:30:00Z",
+    "action": "Исправление ошибок компиляции в utils/crypto.",
+    "details": "Обновлены зависимости и исправлены вызовы API для aes-gcm, x25519-dalek, poly1305. Тесты пройдены."
+  },
+  {
+    "timestamp": "2025-04-23T10:45:00Z",
+    "action": "Начало реализации DHT модуля.",
+    "details": "Добавлены зависимости libp2p, tokio, log, rand в utils/dht/Cargo.toml. Реализована базовая структура DhtBehaviour и create_swarm."
+  },
+  {
+    "timestamp": "2025-04-23T11:00:00Z",
+    "action": "Исправление ошибок с фичами libp2p.",
+    "details": "Несколько итераций исправления фич ('dns-tokio', 'mdns-tokio', 'tcp-tokio') в Cargo.toml (корневом и utils/dht)."
+  },
+  {
+    "timestamp": "2025-04-23T11:15:00Z",
+    "action": "Исправление ошибок импорта и типов libp2p v0.53.",
+    "details": "Обновлены пути импорта для Kademlia, Mdns, SwarmBuilder, NoiseAuthenticated, YamuxConfig и др. Добавлен OutEvent."
+  },
+  {
+    "timestamp": "2025-04-23T11:30:00Z",
+    "action": "Добавление env_logger и исправление импортов.",
+    "details": "Добавлен env_logger в dev-dependencies. Исправлены импорты NetworkBehaviour, Mdns. Удалены неиспользуемые импорты."
+  },
+  {
+    "timestamp": "2025-04-23T11:40:00Z",
+    "action": "Добавление фичи 'tokio' для libp2p.",
+    "details": "Добавлена фича 'tokio' в корневой Cargo.toml для корректной интеграции компонентов libp2p с Tokio."
+  },
+  {
+    "timestamp": "2025-04-23T12:00:00Z",
+    "module": "utils/dht",
+    "action": "Полная перепись dht-модуля с нуля для libp2p v0.55.0.",
+    "status": "Минимальный модуль реализован, тесты проходят."
+  }
+]

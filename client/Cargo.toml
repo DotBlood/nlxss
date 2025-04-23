@@ -1,0 +1,13 @@
+[package]
+name = "client"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+utils = { path = "../utils" }
+tokio = { workspace = true }
+tun = { workspace = true }
+thiserror = { workspace = true }
+bytes = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }

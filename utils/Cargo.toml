@@ -1,0 +1,28 @@
+[package]
+name = "utils"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+tokio = { workspace = true }
+aes-gcm = { workspace = true }
+x25519-dalek = { workspace = true }
+poly1305 = { workspace = true }
+ed25519-dalek = { workspace = true }
+zeroize = { workspace = true }
+rand = { workspace = true }
+sha2 = { workspace = true }
+sha1 = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+bytes = { workspace = true }
+thiserror = { workspace = true }
+log = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+snow = { workspace = true }
+base32 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+mockall = { workspace = true }

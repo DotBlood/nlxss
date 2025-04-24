@@ -3,6 +3,9 @@ name = "utils"
 version = "0.0.1"
 edition = "2021"
 
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 tokio = { workspace = true }
 aes-gcm = { workspace = true }
@@ -23,6 +26,8 @@ serde_json = { workspace = true }
 snow = { workspace = true }
 base32 = { workspace = true }
 hex = { workspace = true }
+hkdf = { workspace = true }
+generic-array = { workspace = true }
 
 [dev-dependencies]
 mockall = { workspace = true }

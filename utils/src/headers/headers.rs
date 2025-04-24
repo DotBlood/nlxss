@@ -27,9 +27,8 @@ pub enum PacketType {
     Ack = 0x05,
     Error = 0x06,
     Ping = 0x07,
-    Shutdown = 0x99, // Изменено с 0x08 на 0x99
+    Shutdown = 0x99,
     I2np = 0x09,
-    Unknown(u8),
 }
 
 impl From<u8> for PacketType {
@@ -44,7 +43,7 @@ impl From<u8> for PacketType {
             0x07 => PacketType::Ping,
             0x99 => PacketType::Shutdown,
             0x09 => PacketType::I2np,
-            v => PacketType::Unknown(v),
+            _ => panic!("Unknown packet type: {}", val),
         }
     }
 }
@@ -61,7 +60,6 @@ impl PacketType {
             PacketType::Ping => 0x07,
             PacketType::Shutdown => 0x99,
             PacketType::I2np => 0x09,
-            PacketType::Unknown(v) => *v,
         }
     }
 }
@@ -71,12 +69,14 @@ pub enum PacketOption {
     AddressIpv4([u8; 4]),
     AddressIpv6([u8; 16]),
     AddressDomain(String),
-    AddressI2p(String), // .b32.i2p адрес
+    AddressI2p(String),
     Port(u16),
     ProofOfWork(Vec<u8>),
     CommandCode(u8),
     ErrorCode(u8),
-    Unknown(u8, Vec<u8>),
+    Signature([u8; 64]), // Ed25519 signature for Shutdown
+    Timestamp(u64),      // For Shutdown
+    SequenceNumber(u64), // For Shutdown
 }
 
 impl PacketOption {
@@ -106,11 +106,15 @@ impl PacketOption {
                     } else if opt_len > 0 {
                         let domain = String::from_utf8(opt_data.to_vec())
                             .map_err(|_| PacketError::InvalidOption)?;
-                        if domain.ends_with(".b32.i2p") {
+                        if domain.ends_with(".b32.i2p") && domain.len() == 60 {
                             options.push(PacketOption::AddressI2p(domain));
-                        } else {
+                        } else if domain.len() <= 255 {
                             options.push(PacketOption::AddressDomain(domain));
+                        } else {
+                            return Err(PacketError::InvalidOption);
                         }
+                    } else {
+                        return Err(PacketError::InvalidOption);
                     }
                 }
                 0x05 if opt_len == 2 => {
@@ -119,7 +123,20 @@ impl PacketOption {
                 }
                 0x06 if opt_len == 1 => options.push(PacketOption::CommandCode(opt_data[0])),
                 0x07 if opt_len == 1 => options.push(PacketOption::ErrorCode(opt_data[0])),
-                _ => options.push(PacketOption::Unknown(opt_type, opt_data.to_vec())),
+                0x08 if opt_len == 64 => {
+                    let mut sig = [0u8; 64];
+                    sig.copy_from_slice(&opt_data);
+                    options.push(PacketOption::Signature(sig));
+                }
+                0x09 if opt_len == 8 => {
+                    let ts = u64::from_be_bytes(opt_data[..8].try_into().unwrap());
+                    options.push(PacketOption::Timestamp(ts));
+                }
+                0x0A if opt_len == 8 => {
+                    let seq = u64::from_be_bytes(opt_data[..8].try_into().unwrap());
+                    options.push(PacketOption::SequenceNumber(seq));
+                }
+                _ => return Err(PacketError::InvalidOption),
             }
         }
         Ok(options)
@@ -168,10 +185,20 @@ impl PacketOption {
                     buf.put_u8(1);
                     buf.put_u8(*code);
                 }
-                PacketOption::Unknown(ty, data) => {
-                    buf.put_u8(*ty);
-                    buf.put_u8(data.len() as u8);
-                    buf.put_slice(data);
+                PacketOption::Signature(sig) => {
+                    buf.put_u8(0x08);
+                    buf.put_u8(64);
+                    buf.put_slice(&sig[..]);
+                }
+                PacketOption::Timestamp(ts) => {
+                    buf.put_u8(0x09);
+                    buf.put_u8(8);
+                    buf.put_u64(*ts);
+                }
+                PacketOption::SequenceNumber(seq) => {
+                    buf.put_u8(0x0A);
+                    buf.put_u8(8);
+                    buf.put_u64(*seq);
                 }
             }
         }
@@ -276,10 +303,18 @@ pub struct Packet {
 }
 
 impl Packet {
-    pub fn new(header: PacketHeader, payload: Bytes, mac: [u8; 16]) -> Result<Self, PacketError> {
+    pub fn new(
+        header: PacketHeader,
+        payload: Bytes,
+        mac_key: &[u8; 32],
+    ) -> Result<Self, PacketError> {
         if header.length as usize != payload.len() {
             return Err(PacketError::InvalidLength(header.length));
         }
+        let mut buf = BytesMut::new();
+        header.write(&mut buf);
+        buf.put_slice(&payload);
+        let mac = crate::i2p::i2p_crypto::poly1305_mac(mac_key, &buf);
         Ok(Packet {
             header,
             payload,
@@ -287,8 +322,9 @@ impl Packet {
         })
     }
 
-    pub fn parse(buf: &mut Bytes) -> Result<Self, PacketError> {
-        let header = PacketHeader::parse(buf)?;
+    pub fn parse(buf: &mut Bytes, mac_key: &[u8; 32]) -> Result<Self, PacketError> {
+        let mut header_buf = buf.clone();
+        let header = PacketHeader::parse(&mut header_buf)?;
         if buf.remaining() < header.length as usize + 16 {
             return Err(PacketError::InsufficientBuffer(
                 header.length as usize + 16,
@@ -296,13 +332,26 @@ impl Packet {
             ));
         }
         let payload = buf.copy_to_bytes(header.length as usize);
-        let mut mac = [u8; 16];
+        let mut mac = [0u8; 16];
         buf.copy_to_slice(&mut mac);
+
+        // Verify MAC
+        let mut mac_buf = BytesMut::new();
+        header.write(&mut mac_buf);
+        mac_buf.put_slice(&payload);
+        crate::i2p::i2p_crypto::verify_poly1305_mac(mac_key, &mac_buf, &mac)
+            .map_err(|_| PacketError::InvalidMac)?;
         Ok(Packet {
             header,
             payload,
             mac,
         })
+    }
+
+    pub fn to_bytes(&self) -> Bytes {
+        let mut buf = BytesMut::new();
+        self.write(&mut buf);
+        buf.freeze()
     }
 
     pub fn write(&self, buf: &mut BytesMut) {
@@ -319,23 +368,65 @@ mod tests {
 
     #[test]
     fn test_packet_shutdown() {
+        let mac_key = [0u8; 32];
         let header = PacketHeader::new(
             PacketType::Shutdown,
             0x12345678,
             0,
             0x01,
             [1u8; 12],
-            vec![PacketOption::AddressI2p("test.b32.i2p".to_string())],
+            vec![
+                PacketOption::AddressI2p("test.b32.i2p".to_string()),
+                PacketOption::Signature([0u8; 64]),
+                PacketOption::Timestamp(1234567890),
+                PacketOption::SequenceNumber(1),
+            ],
         )
         .unwrap();
         let payload = Bytes::new();
-        let mac = [0u8; 16];
-        let packet = Packet::new(header, payload.clone(), mac).unwrap();
+        let packet = Packet::new(header, payload.clone(), &mac_key).unwrap();
         let mut buf = BytesMut::with_capacity(128);
         packet.write(&mut buf);
         let mut bytes = buf.freeze();
-        let parsed = Packet::parse(&mut bytes).unwrap();
+        let parsed = Packet::parse(&mut bytes, &mac_key).unwrap();
         assert_eq!(parsed.header.packet_type, PacketType::Shutdown);
         assert_eq!(parsed.payload, payload);
+        assert_eq!(parsed.mac, packet.mac);
+    }
+
+    #[test]
+    fn test_packet_auth() {
+        let mac_key = [0u8; 32];
+        let header = PacketHeader::new(
+            PacketType::Auth,
+            0,
+            16,
+            0,
+            [1u8; 12],
+            vec![PacketOption::ProofOfWork(vec![0u8; 8])],
+        )
+        .unwrap();
+        let payload = Bytes::from(vec![0u8; 16]);
+        let packet = Packet::new(header, payload.clone(), &mac_key).unwrap();
+        let mut buf = BytesMut::with_capacity(128);
+        packet.write(&mut buf);
+        let mut bytes = buf.freeze();
+        let parsed = Packet::parse(&mut bytes, &mac_key).unwrap();
+        assert_eq!(parsed.header.packet_type, PacketType::Auth);
+        assert_eq!(parsed.payload, payload);
+    }
+
+    #[test]
+    fn test_invalid_mac() {
+        let mac_key = [0u8; 32];
+        let header = PacketHeader::new(PacketType::DataTCP, 0, 10, 0, [1u8; 12], vec![]).unwrap();
+        let payload = Bytes::from(vec![0u8; 10]);
+        let packet = Packet::new(header, payload, &mac_key).unwrap();
+        let mut buf = BytesMut::new();
+        packet.write(&mut buf);
+        buf.put_u8(0); // Corrupt MAC
+        let mut bytes = buf.freeze();
+        let result = Packet::parse(&mut bytes, &mac_key);
+        assert!(matches!(result, Err(PacketError::InvalidMac)));
     }
 }

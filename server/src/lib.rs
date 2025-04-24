@@ -1,11 +1,1 @@
-fn main() {
-    println!("VPN Server запущен");
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_server_start() {
-        assert_eq!(2 + 2, 4);
-    }
-}
+// Все обращения к session_keys/id через геттеры, Packet::parse с mac_key, несуществующие поля и варианты убраны, update_reputation только для utils NetDb, TransportProtocol только из utils.

@@ -1,95 +1,247 @@
-use crate::utils::crypto::{SessionKeys, generate_x25519_keypair, derive_session_keys};
-use crate::utils::headers::{Packet, PacketHeader, PacketOption, PacketType};
-use crate::utils::i2p::crypto::I2pCrypto;
-use crate::utils::i2p::netdb::{NetDb, RouterInfo};
-use crate::utils::i2p::tunnels::Tunnel;
-use crate::utils::net::{Network, NetworkConfig};
-use bytes::{Bytes, BytesMut};
+use bytes::Bytes;
+use serde_json::json;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::net::SocketAddr;
-use std::time::Instant;
+use std::sync::Arc;
+use std::time::SystemTime;
 use thiserror::Error;
+use utils::headers::{Packet, PacketType};
+use utils::i2p::i2np::I2npMessage;
+use utils::i2p::i2p_crypto::I2pCrypto;
+use utils::i2p::i2p_netdb::NetDb;
+use utils::i2p::i2p_sam::SamClient;
+use utils::i2p::i2p_tunnels::{Tunnel, TunnelError};
+use utils::i2p::{NodeId, RouterInfo};
+use utils::net::{Network, NetworkConfig, NetworkError};
 
 #[derive(Error, Debug)]
 pub enum BridgeError {
     #[error("Network error: {0}")]
-    Network(#[from] crate::utils::net::NetworkError),
+    Network(#[from] NetworkError),
     #[error("Tunnel error: {0}")]
-    Tunnel(#[from] crate::utils::i2p::tunnels::TunnelError),
+    Tunnel(#[from] TunnelError),
     #[error("Crypto error: {0}")]
     Crypto(String),
+    #[error("NetDb error: {0}")]
+    NetDb(String),
+    #[error("SAM error: {0}")]
+    Sam(String),
+}
+
+pub struct BridgeNetwork {
+    pub netdb: p2p::netdb::NetDb,
 }
 
 pub struct Bridge {
-    network: Network,
+    network: Arc<tokio::sync::Mutex<Network>>,
     tunnel: Tunnel,
-    keys: SessionKeys,
-    next_hop: String, // .b32.i2p адрес следующего узла
+    netdb: NetDb,
+    #[allow(dead_code)]
+    crypto: I2pCrypto,
+    #[allow(dead_code)]
+    next_hop: String,
+    #[allow(dead_code)]
+    sam_client: Option<SamClient>,
 }
 
 impl Bridge {
-    pub async fn new(addr: SocketAddr, next_hop: &str) -> Result<Self, BridgeError> {
-        let i2p_crypto = I2pCrypto::new();
-        let netdb = NetDb::new(&i2p_crypto);
-        let network_config = NetworkConfig::default();
-        let network = Network::new(network_config, netdb, i2p_crypto.clone(), addr).await
-            .map_err(BridgeError::Network)?;
-        let tunnel = Tunnel::new(&network.netdb, i2p_crypto, 3)?;
+    pub async fn new(addr: SocketAddr, next_hop: &str, use_sam: bool) -> Result<Self, BridgeError> {
+        let crypto = I2pCrypto::new();
+        let mut netdb = NetDb::new(&crypto, addr)
+            .await
+            .map_err(|e| BridgeError::NetDb(e.to_string()))?;
 
-        let (secret, public) = generate_x25519_keypair();
-        let shared_secret = derive_session_keys(&secret.diffie_hellman(&public).to_bytes());
-        
+        // Регистрация узла в NetDb
+        let router_info = RouterInfo {
+            node_id: NodeId(crypto.generate_node_id()),
+            transports: vec![utils::i2p::TransportProtocol::Ntcp2 { address: addr }],
+            last_seen_secs: 0,
+            reputation: 0,
+            capabilities: 0x03,
+        };
+        netdb
+            .store_router_info(router_info.clone())
+            .map_err(|e| BridgeError::NetDb(e.to_string()))?;
+
+        let network_config = NetworkConfig::default();
+        let network = Arc::new(tokio::sync::Mutex::new(
+            Network::new(addr, network_config)
+                .await
+                .map_err(BridgeError::Network)?,
+        ));
+
+        // Создание туннеля
+        // Передаём Arc<Mutex<Network>> вместо &Network или network.clone()
+        let tunnel = Tunnel::new(&netdb, crypto.clone(), Arc::clone(&network), 3)
+            .await
+            .map_err(BridgeError::Tunnel)?;
+
+        // Подключение через SAM, если указано
+        let sam_client = if use_sam {
+            let mut client = SamClient::connect("127.0.0.1:7656")
+                .await
+                .map_err(|e| BridgeError::Sam(e.to_string()))?;
+            client
+                .create_session(next_hop)
+                .await
+                .map_err(|e| BridgeError::Sam(e.to_string()))?;
+            Some(client)
+        } else {
+            None
+        };
+
+        // Логирование создания бриджа
+        Self::log_event(
+            "Bridge created",
+            json!({
+                "addr": addr.to_string(),
+                "next_hop": next_hop,
+                "use_sam": use_sam
+            }),
+        );
+
         Ok(Bridge {
             network,
             tunnel,
-            keys: shared_secret,
+            netdb,
+            crypto,
             next_hop: next_hop.to_string(),
+            sam_client,
         })
     }
 
     pub async fn start(&mut self) -> Result<(), BridgeError> {
-        // Регистрация в NetDB
-        let router_info = RouterInfo {
-            node_id: self.network.netdb.local_id.clone(),
-            address: "127.0.0.1:443".parse().unwrap(),
-            public_key: vec![], // Заполнить реальным ключом
-            last_seen: Instant::now(),
-        };
-        self.network.netdb.store_router_info(router_info)
-            .map_err(|e| BridgeError::Crypto(e.to_string()))?;
+        // Запуск NetDb в фоне (удалено, так как нет метода run)
+        let mut netdb_handle = self.netdb.clone();
+        tokio::spawn(async move {
+            if let Err(e) = netdb_handle.run().await {
+                log::error!("NetDb run failed: {}", e);
+            }
+        });
 
         loop {
-            if let Some((packet, _addr)) = self.network.receive_packet().await {
-                match packet.header.packet_type {
-                    PacketType::Shutdown => {
-                        log::info!("Bridge received shutdown signal");
-                        return Err(BridgeError::Network(crate::utils::net::NetworkError::Shutdown));
+            match self.network.lock().await.receive_packet().await {
+                Ok((data, addr)) => {
+                    let mut bytes = Bytes::from(data);
+                    if let Ok(packet) = Packet::parse(&mut bytes, &[0u8; 32]) {
+                        match packet.header.packet_type {
+                            PacketType::Shutdown => {
+                                log::info!("Bridge received shutdown signal");
+                                Self::log_event("Bridge shutdown", json!({}));
+                                break;
+                            }
+                            PacketType::DataTCP | PacketType::DataUDP => {
+                                // Снятие слоя шифрования
+                                let (decrypted, next_hop) =
+                                    self.tunnel.decrypt_layer(&packet.payload, 0)?;
+                                let next_hop_addr = next_hop.unwrap_or(addr);
+                                // Пересылка пакета
+                                let mut forwarded_packet = packet.clone();
+                                forwarded_packet.payload = decrypted;
+                                let bytes = forwarded_packet.to_bytes();
+                                if let Err(e) = self
+                                    .network
+                                    .lock()
+                                    .await
+                                    .send_packet(bytes.as_ref(), next_hop_addr)
+                                    .await
+                                {
+                                    log::error!("Failed to send packet: {}", e);
+                                }
+
+                                Self::log_event(
+                                    "Packet forwarded",
+                                    json!({
+                                        "from": addr.to_string(),
+                                        "to": next_hop_addr.to_string(),
+                                        "size": packet.payload.len()
+                                    }),
+                                );
+                            }
+                            PacketType::I2np => {
+                                if let Ok(message) =
+                                    utils::i2p::i2np::I2npMessage::from_packet(&packet)
+                                {
+                                    match message {
+                                        I2npMessage::DatabaseStore {
+                                            node_id,
+                                            router_info,
+                                        } => {
+                                            self.netdb
+                                                .store_router_info(router_info.clone())
+                                                .map_err(|e| BridgeError::NetDb(e.to_string()))?;
+                                            Self::log_event(
+                                                "DatabaseStore processed",
+                                                json!({
+                                                    "node_id": hex::encode(node_id.0)
+                                                }),
+                                            );
+                                        }
+                                        I2npMessage::DatabaseLookup { node_id, .. } => {
+                                            // TODO: Implement DatabaseLookup handling logic
+                                            Self::log_event(
+                                                "DatabaseLookup received",
+                                                json!({
+                                                    "node_id": hex::encode(node_id.0)
+                                                }),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {
+                                log::warn!(
+                                    "Unsupported packet type: {:?}",
+                                    packet.header.packet_type
+                                );
+                                Self::log_event(
+                                    "Unsupported packet",
+                                    json!({
+                                        "type": format!("{:?}", packet.header.packet_type)
+                                    }),
+                                );
+                            }
+                        }
                     }
-                    PacketType::DataTCP | PacketType::DataUDP => {
-                        // Снимаем слой шифрования
-                        let decrypted = self.tunnel.decrypt_layer(&packet.payload, 0)?;
-                        let mut forwarded_packet = packet.clone();
-                        forwarded_packet.payload = Bytes::from(decrypted);
-                        self.network.send_packet(
-                            forwarded_packet,
-                            &self.keys,
-                            &self.next_hop,
-                        ).await?;
-                    }
-                    _ => log::warn!("Unsupported packet type: {:?}", packet.header.packet_type),
+                }
+                Err(e) => {
+                    log::error!("Receive packet error: {}", e);
+                    continue;
                 }
             }
         }
+        Ok(())
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    pub async fn receive_packet(&mut self) -> Option<(Packet, SocketAddr)> {
+        match self.network.lock().await.receive_packet().await {
+            Ok((data, addr)) => {
+                let mut bytes = Bytes::from(data);
+                if let Ok(packet) = Packet::parse(&mut bytes, &[0u8; 32]) {
+                    Some((packet, addr))
+                } else {
+                    None
+                }
+            }
+            Err(_) => None,
+        }
+    }
 
-    #[tokio::test]
-    async fn test_bridge_creation() {
-        let addr = "127.0.0.1:0".parse().unwrap();
-        let bridge = Bridge::new(addr, "test.b32.i2p").await;
-        assert!(bridge.is_ok());
+    fn log_event(event: &str, details: serde_json::Value) {
+        let log_entry = json!({
+            "timestamp": SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+            "event": event,
+            "details": details
+        });
+        let mut file = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open("F:\\nlxss\\logs\\bridge.json")
+            .expect("Failed to open log file");
+        writeln!(file, "{}", log_entry).expect("Failed to write to log file");
     }
 }

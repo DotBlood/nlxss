@@ -5,9 +5,16 @@ edition = "2021"
 
 [dependencies]
 utils = { path = "../utils" }
+p2p = { path = "../p2p" }
+bridge = { path = "../bridge" }
 tokio = { workspace = true }
 tun = { workspace = true }
 thiserror = { workspace = true }
+rand = { workspace = true }
 bytes = { workspace = true }
+tempfile = { workspace = true }
 log = { workspace = true }
 env_logger = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+bincode = { workspace = true }

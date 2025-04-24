@@ -1,12 +1,15 @@
 [package]
 name = "server"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 
 [dependencies]
 utils = { path = "../utils" }
-tokio = { workspace = true }
-thiserror = { workspace = true }
+p2p = { path = "../p2p" }
 bytes = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
 log = { workspace = true }
-env_logger = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }

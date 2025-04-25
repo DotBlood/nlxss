@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::SystemTime;
 use thiserror::Error;
+use utils::config::Config;
 use utils::headers::{Packet, PacketType};
 use utils::i2p::i2np::I2npMessage;
 use utils::i2p::i2p_crypto::I2pCrypto;
@@ -29,10 +30,6 @@ pub enum BridgeError {
     Sam(String),
 }
 
-pub struct BridgeNetwork {
-    pub netdb: p2p::netdb::NetDb,
-}
-
 pub struct Bridge {
     network: Arc<tokio::sync::Mutex<Network>>,
     tunnel: Tunnel,
@@ -46,7 +43,14 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    pub async fn new(addr: SocketAddr, next_hop: &str, use_sam: bool) -> Result<Self, BridgeError> {
+    pub async fn new(
+        _addr: SocketAddr,
+        _next_hop: &str,
+        use_sam: bool,
+    ) -> Result<Self, BridgeError> {
+        let config = Config::from_env();
+        let addr = config.bridge_addr;
+        let sam_addr = config.sam_addr;
         let crypto = I2pCrypto::new();
         let mut netdb = NetDb::new(&crypto, addr)
             .await
@@ -79,11 +83,11 @@ impl Bridge {
 
         // Подключение через SAM, если указано
         let sam_client = if use_sam {
-            let mut client = SamClient::connect("127.0.0.1:7656")
+            let mut client = SamClient::connect(&sam_addr.to_string())
                 .await
                 .map_err(|e| BridgeError::Sam(e.to_string()))?;
             client
-                .create_session(next_hop)
+                .create_session(_next_hop)
                 .await
                 .map_err(|e| BridgeError::Sam(e.to_string()))?;
             Some(client)
@@ -96,7 +100,7 @@ impl Bridge {
             "Bridge created",
             json!({
                 "addr": addr.to_string(),
-                "next_hop": next_hop,
+                "next_hop": _next_hop,
                 "use_sam": use_sam
             }),
         );
@@ -106,7 +110,7 @@ impl Bridge {
             tunnel,
             netdb,
             crypto,
-            next_hop: next_hop.to_string(),
+            next_hop: _next_hop.to_string(),
             sam_client,
         })
     }
@@ -229,6 +233,8 @@ impl Bridge {
     }
 
     fn log_event(event: &str, details: serde_json::Value) {
+        let config = Config::from_env();
+        let log_path = config.log_path.join("bridge.json");
         let log_entry = json!({
             "timestamp": SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -240,7 +246,7 @@ impl Bridge {
         let mut file = OpenOptions::new()
             .append(true)
             .create(true)
-            .open("F:\\nlxss\\logs\\bridge.json")
+            .open(log_path)
             .expect("Failed to open log file");
         writeln!(file, "{}", log_entry).expect("Failed to write to log file");
     }

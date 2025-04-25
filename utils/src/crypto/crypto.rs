@@ -210,7 +210,8 @@ mod tests {
         let data = b"test data";
         let mac = poly1305_mac(&key, data);
         assert!(verify_poly1305_mac(&key, data, &mac).is_ok());
-        let wrong_mac = [0u8; 16];
+        let mut wrong_mac = mac;
+        wrong_mac[0] ^= 0xFF;
         assert!(verify_poly1305_mac(&key, data, &wrong_mac).is_err());
     }
 

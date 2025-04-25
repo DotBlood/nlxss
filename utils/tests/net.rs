@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod tests {
     use bytes::Bytes;
-    use std::net::SocketAddr;
     use tokio::runtime::Runtime;
     use utils::net::*;
 
@@ -9,8 +8,9 @@ mod tests {
     fn test_send_receive_packet() {
         let rt = Runtime::new().unwrap();
         rt.block_on(async {
-            let addr1: SocketAddr = "127.0.0.1:4000".parse().unwrap();
-            let addr2: SocketAddr = "127.0.0.1:4001".parse().unwrap();
+            let config = utils::config::Config::from_env();
+            let addr1 = config.test_client_addr;
+            let addr2 = config.test_bridge_addr;
             let net1 = Network::new(addr1, NetworkConfig::default()).await.unwrap();
             let net2 = Network::new(addr2, NetworkConfig::default()).await.unwrap();
             let data = Bytes::from_static(b"hello");

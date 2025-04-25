@@ -28,6 +28,7 @@ base32 = { workspace = true }
 hex = { workspace = true }
 hkdf = { workspace = true }
 generic-array = { workspace = true }
+dotenv = { workspace = true }
 
 [dev-dependencies]
 mockall = { workspace = true }

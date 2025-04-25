@@ -8,6 +8,7 @@ use thiserror::Error;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 use tun::AsyncDevice;
+use utils::config::Config;
 use utils::headers::{Packet, PacketHeader, PacketOption, PacketType};
 use utils::i2p::i2p_crypto::I2pCrypto;
 use utils::i2p::i2p_netdb::NetDb;
@@ -47,10 +48,14 @@ pub struct Client {
 impl Client {
     pub async fn new(
         tun_name: &str,
-        addr: SocketAddr,
-        bridge_addr: &str,
+        _addr: SocketAddr,
+        _bridge_addr: &str,
         use_sam: bool,
     ) -> Result<Self, ClientError> {
+        let config = Config::from_env();
+        let addr = config.client_addr;
+        let bridge_addr = config.bridge_addr;
+        let sam_addr = config.sam_addr;
         let crypto = I2pCrypto::new();
         let mut netdb = NetDb::new(&crypto, addr)
             .await
@@ -89,11 +94,11 @@ impl Client {
 
         // Подключение через SAM, если указано
         let sam_client = if use_sam {
-            let mut client = SamClient::connect("127.0.0.1:7656")
+            let mut client = SamClient::connect(&sam_addr.to_string())
                 .await
                 .map_err(|e| ClientError::Sam(e.to_string()))?;
             client
-                .create_session(bridge_addr)
+                .create_session(&bridge_addr.to_string())
                 .await
                 .map_err(|e| ClientError::Sam(e.to_string()))?;
             Some(client)
@@ -285,6 +290,8 @@ impl Client {
     }
 
     fn log_event(event: &str, details: serde_json::Value) {
+        let config = Config::from_env();
+        let log_path = config.log_path.join("client.json");
         let log_entry = json!({
             "timestamp": SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -296,7 +303,7 @@ impl Client {
         let mut file = OpenOptions::new()
             .append(true)
             .create(true)
-            .open("F:\\nlxss\\logs\\client.json")
+            .open(log_path)
             .expect("Failed to open log file");
         writeln!(file, "{}", log_entry).expect("Failed to write to log file");
     }

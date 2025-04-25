@@ -1,15 +1,18 @@
 #[cfg(test)]
 mod tests {
     use bytes::Bytes;
+    use utils::config::Config;
     use utils::crypto::*;
 
     #[test]
     fn test_encrypt_decrypt() {
+        let config = Config::from_env();
+        let _addr1 = config.test_client_addr;
+        let _addr2 = config.test_bridge_addr;
         let key = [1u8; 32];
         let nonce = [2u8; 12];
         let data = b"secret";
         let encrypted = encrypt_aes_gcm(&key, &nonce, data, b"127.0.0.1:45678").unwrap();
-        // Use the encrypted data directly, as encrypt_aes_gcm likely returns the correct ciphertext+tag buffer
         let decrypted =
             decrypt_aes_gcm(&key, &nonce, encrypted.as_ref(), b"127.0.0.1:45678").unwrap();
         assert_eq!(Bytes::from(decrypted), Bytes::from_static(data));

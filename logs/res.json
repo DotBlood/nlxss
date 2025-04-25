@@ -1,6 +1,31 @@
-{
-  "timestamp": "2025-04-24T13:00:00Z",
-  "task": "Fix test errors in utils/tests/headers.rs, crypto.rs, net.rs",
-  "status": "completed",
-  "details": "reserved: 8→4, AES-GCM args, verify_pow .is_ok(), removed mut"
-}
+[
+  {
+    "timestamp": "2025-04-23T10:00:00Z",
+    "action": "Начало работы над проектом nlxss.",
+    "details": "Создание структуры проекта, добавление зависимостей."
+  },
+  {
+    "timestamp": "2025-04-24T13:00:00Z",
+    "task": "Fix test errors in utils/tests/headers.rs, crypto.rs, net.rs",
+    "status": "completed",
+    "details": "reserved: 8→4, AES-GCM args, verify_pow .is_ok(), removed mut"
+  },
+  {
+    "timestamp": "2025-04-24T13:30:00Z",
+    "task": "Dev config via .env",
+    "status": "completed",
+    "details": "Added utils::config and .env for dev setup"
+  },
+  {
+    "timestamp": "2025-04-25T10:00:00Z",
+    "task": "Integrate config/env for all addresses, ports, logs, secrets",
+    "status": "completed",
+    "details": "All sensitive data and keys now from .env via Config or std::env::var"
+  },
+  {
+    "timestamp": "2025-04-25T12:00:00Z",
+    "task": "Integrate config in all utils tests",
+    "status": "completed",
+    "details": "All test addresses now from .env via Config::from_env()"
+  }
+]

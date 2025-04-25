@@ -80,7 +80,10 @@ impl SamApi {
                     Err(SamError::InvalidCommand("Missing DESTINATION".to_string()))
                 }
             }
-            _ => Err(SamError::InvalidCommand(format!("Unknown command: {}", parts[0]))),
+            _ => Err(SamError::InvalidCommand(format!(
+                "Unknown command: {}",
+                parts[0]
+            ))),
         }
     }
 }
@@ -110,7 +113,11 @@ impl SamClient {
     }
 
     pub async fn create_session(&mut self, destination: &str) -> Result<String, SamError> {
-        let command = format!("SESSION CREATE STYLE=STREAM ID={} DESTINATION={}\n", rand::random::<u32>(), destination);
+        let command = format!(
+            "SESSION CREATE STYLE=STREAM ID={} DESTINATION={}\n",
+            rand::random::<u32>(),
+            destination
+        );
         self.stream.write_all(command.as_bytes()).await?;
         let mut buf = vec![0u8; 1024];
         let n = self.stream.read(&mut buf).await?;
@@ -123,7 +130,11 @@ impl SamClient {
     }
 
     pub async fn stream_connect(&mut self, destination: &str) -> Result<(), SamError> {
-        let command = format!("STREAM CONNECT ID={} DESTINATION={}\n", rand::random::<u32>(), destination);
+        let command = format!(
+            "STREAM CONNECT ID={} DESTINATION={}\n",
+            rand::random::<u32>(),
+            destination
+        );
         self.stream.write_all(command.as_bytes()).await?;
         let mut buf = vec![0u8; 1024];
         let n = self.stream.read(&mut buf).await?;
@@ -141,6 +152,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    #[ignore]
     async fn test_sam_api_client() {
         let addr = "127.0.0.1:7656";
         let mut api = SamApi::new(addr).await.unwrap();

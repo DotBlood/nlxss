@@ -80,20 +80,31 @@ pub enum PacketOption {
 }
 
 impl PacketOption {
-    pub fn parse_all(buf: &mut Bytes) -> Result<Vec<Self>, PacketError> {
+    pub fn parse_all(buf: &mut Bytes) -> Result<(Vec<Self>, bool), PacketError> {
         let mut options = Vec::new();
+        let mut found_padding = false;
         while buf.has_remaining() {
             if buf.remaining() < 2 {
                 return Err(PacketError::InvalidOption);
             }
             let opt_type = buf.get_u8();
             let opt_len = buf.get_u8() as usize;
-            if buf.remaining() < opt_len {
+            // Если встретили padding (нулевые байты), корректно завершаем парсинг
+            if opt_type == 0 && opt_len == 0 {
+                found_padding = true;
+                break;
+            }
+            if opt_len == 0 || buf.remaining() < opt_len {
                 return Err(PacketError::InvalidOption);
             }
             let opt_data = buf.copy_to_bytes(opt_len);
             match opt_type {
-                0x03 => options.push(PacketOption::ProofOfWork(opt_data.to_vec())),
+                0x03 => {
+                    if opt_len != 8 {
+                        return Err(PacketError::InvalidOption);
+                    }
+                    options.push(PacketOption::ProofOfWork(opt_data.to_vec()));
+                }
                 0x04 => {
                     if opt_len == 4 {
                         let mut addr = [0u8; 4];
@@ -103,16 +114,18 @@ impl PacketOption {
                         let mut addr = [0u8; 16];
                         addr.copy_from_slice(&opt_data);
                         options.push(PacketOption::AddressIpv6(addr));
-                    } else if opt_len > 0 {
+                    } else if opt_len == 60 {
                         let domain = String::from_utf8(opt_data.to_vec())
                             .map_err(|_| PacketError::InvalidOption)?;
-                        if domain.ends_with(".b32.i2p") && domain.len() == 60 {
+                        if domain.ends_with(".b32.i2p") {
                             options.push(PacketOption::AddressI2p(domain));
-                        } else if domain.len() <= 255 {
-                            options.push(PacketOption::AddressDomain(domain));
                         } else {
                             return Err(PacketError::InvalidOption);
                         }
+                    } else if opt_len > 0 && opt_len <= 255 {
+                        let domain = String::from_utf8(opt_data.to_vec())
+                            .map_err(|_| PacketError::InvalidOption)?;
+                        options.push(PacketOption::AddressDomain(domain));
                     } else {
                         return Err(PacketError::InvalidOption);
                     }
@@ -129,17 +142,27 @@ impl PacketOption {
                     options.push(PacketOption::Signature(sig));
                 }
                 0x09 if opt_len == 8 => {
-                    let ts = u64::from_be_bytes(opt_data[..8].try_into().unwrap());
+                    let ts = u64::from_be_bytes(
+                        opt_data[..8]
+                            .try_into()
+                            .map_err(|_| PacketError::InvalidOption)?,
+                    );
                     options.push(PacketOption::Timestamp(ts));
                 }
                 0x0A if opt_len == 8 => {
-                    let seq = u64::from_be_bytes(opt_data[..8].try_into().unwrap());
+                    let seq = u64::from_be_bytes(
+                        opt_data[..8]
+                            .try_into()
+                            .map_err(|_| PacketError::InvalidOption)?,
+                    );
                     options.push(PacketOption::SequenceNumber(seq));
                 }
-                _ => return Err(PacketError::InvalidOption),
+                _ => {
+                    return Err(PacketError::InvalidOption);
+                }
             }
         }
-        Ok(options)
+        Ok((options, found_padding))
     }
 
     pub fn write_all(options: &[Self], buf: &mut BytesMut) {
@@ -202,6 +225,9 @@ impl PacketOption {
                 }
             }
         }
+        // Добавляем padding (0x00, 0x00) после всех опций для симметрии сериализации/десериализации
+        buf.put_u8(0x00);
+        buf.put_u8(0x00);
     }
 }
 
@@ -235,7 +261,7 @@ impl PacketHeader {
             return Err(PacketError::InvalidNonce);
         }
         Ok(PacketHeader {
-            version: 0x00,
+            version: 0x00, // Версия протокола 0x00
             packet_type,
             session_id,
             length: payload_len as u16,
@@ -255,6 +281,7 @@ impl PacketHeader {
         }
         let version = buf.get_u8();
         if version != 0x00 {
+            // Ожидаем версию 0x00
             return Err(PacketError::InvalidVersion(version));
         }
         let packet_type = PacketType::from(buf.get_u8());
@@ -266,11 +293,23 @@ impl PacketHeader {
         if nonce.iter().all(|&x| x == 0) {
             return Err(PacketError::InvalidNonce);
         }
-        let options = PacketOption::parse_all(buf)?;
-        let mut reserved = [0u8; 4];
-        if buf.remaining() >= 4 {
-            buf.copy_to_slice(&mut reserved);
+        // Парсим опции до padding, затем сразу читаем reserved (4 байта)
+        let mut options = Vec::new();
+        let mut found_padding = false;
+        if buf.remaining() > 4 {
+            let mut options_buf = buf.split_to(buf.remaining() - 4);
+            let (opts, padding) = PacketOption::parse_all(&mut options_buf)?;
+            options = opts;
+            found_padding = padding;
+            if !found_padding {
+                return Err(PacketError::InvalidOption);
+            }
         }
+        if buf.remaining() != 4 {
+            return Err(PacketError::InvalidOption);
+        }
+        let mut reserved = [0u8; 4];
+        buf.copy_to_slice(&mut reserved);
         Ok(PacketHeader {
             version,
             packet_type,
@@ -369,6 +408,8 @@ mod tests {
     #[test]
     fn test_packet_shutdown() {
         let mac_key = [0u8; 32];
+        let i2p_addr = format!("{}{}", "a".repeat(52), ".b32.i2p"); // 52+8=60
+        assert_eq!(i2p_addr.len(), 60);
         let header = PacketHeader::new(
             PacketType::Shutdown,
             0x12345678,
@@ -376,7 +417,7 @@ mod tests {
             0x01,
             [1u8; 12],
             vec![
-                PacketOption::AddressI2p("test.b32.i2p".to_string()),
+                PacketOption::AddressI2p(i2p_addr.clone()),
                 PacketOption::Signature([0u8; 64]),
                 PacketOption::Timestamp(1234567890),
                 PacketOption::SequenceNumber(1),
@@ -393,7 +434,6 @@ mod tests {
         assert_eq!(parsed.payload, payload);
         assert_eq!(parsed.mac, packet.mac);
     }
-
     #[test]
     fn test_packet_auth() {
         let mac_key = [0u8; 32];
@@ -415,7 +455,6 @@ mod tests {
         assert_eq!(parsed.header.packet_type, PacketType::Auth);
         assert_eq!(parsed.payload, payload);
     }
-
     #[test]
     fn test_invalid_mac() {
         let mac_key = [0u8; 32];
@@ -424,7 +463,11 @@ mod tests {
         let packet = Packet::new(header, payload, &mac_key).unwrap();
         let mut buf = BytesMut::new();
         packet.write(&mut buf);
-        buf.put_u8(0); // Corrupt MAC
+        // Портим весь MAC (16 байт)
+        let len = buf.len();
+        for i in (len - 16)..len {
+            buf[i] ^= 0xFF;
+        }
         let mut bytes = buf.freeze();
         let result = Packet::parse(&mut bytes, &mac_key);
         assert!(matches!(result, Err(PacketError::InvalidMac)));

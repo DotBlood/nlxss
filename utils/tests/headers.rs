@@ -3,14 +3,16 @@ use utils::headers::*;
 
 #[test]
 fn test_parse_serialize_packet() {
+    let i2p_addr = format!("{}{}", "a".repeat(52), ".b32.i2p"); // 52+8=60
+    assert_eq!(i2p_addr.len(), 60);
     let header = PacketHeader {
-        version: 1,
+        version: 0x00,
         packet_type: PacketType::DataTCP,
         session_id: 42,
         length: 4,
         flags: 0,
         nonce: [1u8; 12],
-        options: vec![PacketOption::AddressI2p("test.b32.i2p".to_string())],
+        options: vec![PacketOption::AddressI2p(i2p_addr)],
         reserved: [0u8; 4],
     };
     let packet = Packet {

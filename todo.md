@@ -240,6 +240,7 @@
     - **Лог**: `{"timestamp": "2025-04-23T15:00:00Z", "task": "Implement p2p", "status": "completed", "details": "Implemented basic P2p stub for Kademlia"}`.
 
 14. **Testing Infrastructure** `[x]`
+
     - **Описание**: Настроены юнит- и интеграционные тесты.
     - **Детали**:
       - Юнит-тесты в каждом модуле (например, `#[test] fn test_parse_packet()` в `headers.rs`).
@@ -252,6 +253,17 @@
       - Проверено `cargo test --all`.
       - Покрытие: ~70% (с `cargo tarpaulin`).
     - **Лог**: `{"timestamp": "2025-04-23T16:00:00Z", "task": "Testing infrastructure", "status": "completed", "details": "Set up unit and integration tests with env_logger and mockall"}`.
+
+15. **Dev Configuration via .env** `[x]`
+
+- **Описание**: Реализована централизованная конфигурация через .env и utils::config для dev-режима.
+- **Детали**:
+  - Добавлен utils/src/config.rs с поддержкой переменных окружения для портов, адресов и путей логов.
+  - Все crate могут использовать Config::from_env() для получения параметров.
+  - Пример .env добавлен в корень workspace.
+- **Зависимости**: dotenv
+- **Тесты**: Проверено, что тесты и сборка проходят с разными портами из .env.
+- **Лог**: {"timestamp": "2025-04-24T13:30:00Z", "task": "Dev config via .env", "status": "completed", "details": "Added utils::config and .env for dev setup"}
 
 ## Planned Tasks
 
@@ -742,7 +754,7 @@
                  }
              }
              pub async fn generate_dest() -> Result<String, SamError> {
-                 let mut client = Self::connect("127.0.0.1:7656").await?;
+                 let mut client = Self::connect("127.0.0.1:45677").await?;
                  client.send_command("DEST GENERATE\n").await?;
                  let response = client.read_response().await?;
                  if response.contains("RESULT=OK") {
@@ -770,18 +782,19 @@
          - `async fn reconnect(&mut self) -> Result<(), SamError>` — переподключение с экспоненциальной задержкой (10s, 20s, 40s).
 
      - Интегрировать с `client`:
-       - Обновить `Client::new` для инициализации `SamClient`:
+       - Обновить `Client::new` для принятия `Session`:
          ```rust
          impl Client {
-             pub async fn new() -> Result<Self, ClientError> {
+             pub async fn new(session: Session) -> Result<Self, ClientError> {
                  let tun = TunInterface::new()?;
                  let network = Network::new("127.0.0.1:45678".parse()?).await?;
                  let crypto = I2pCrypto::new();
                  let sam = SamClient::connect("127.0.0.1:45677").await?;
-                 Ok(Client { tun, network, crypto, sam })
+                 Ok(Client { tun, network, crypto, sam, session })
              }
          }
          ```
+       - Связать сессию с I2P-назначением через `SamClient::create_session`.
      - Проверить сборку и тесты: `cargo build --all && cargo test --all`.
 
    - **Зависимости**: `utils::i2p::sam`, `utils::net`, `tokio`.
@@ -1137,10 +1150,12 @@
   - Проверить производительность под нагрузкой и улучшить восстановление после ошибок.
 - **Steps**:
   1. Реализовать команды SAM в `sam.rs`.
-  2. Провести нагрузочные тесты с симуляцией трафика.
-  3. Добавить логику повторов и таймаутов в `tunnels.rs` и `net.rs`.
-  4. Обновить тесты для нового функционала и пограничных случаев.
-  5. Логировать прогресс в `logs/res.json` и отмечать задачи `[x]`.
+
+2. Провести нагрузочные тесты с симуляцией трафика.
+3. Добавить логику повторов и таймаутов в `tunnels.rs` и `net.rs`.
+4. Обновить тесты для нового функционала и пограничных случаев.
+5. Логировать прогресс в `logs/res.json` и отмечать задачи `[x]`.
+
 - **Dependencies**: Завершение Phase 1.
 
 ### Phase 3: User Experience and Deployment (2-3 weeks)

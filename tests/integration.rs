@@ -2,17 +2,19 @@ use crate::Client;
 use bridge::Bridge;
 use utils::headers::{Packet, PacketHeader, PacketOption, PacketType};
 use utils::crypto::{generate_x25519_keypair, derive_session_keys, compute_pow};
+use utils::config::Config;
 use bytes::{Bytes, BytesMut};
 use std::net::SocketAddr;
 use tokio::time::{timeout, Duration};
 
 #[tokio::test]
 async fn test_client_bridge_integration() {
-    let bridge_addr = "127.0.0.1:45678".parse::<SocketAddr>().unwrap();
+    let config = Config::from_env();
+    let bridge_addr = config.test_bridge_addr;
     let mut bridge = Bridge::new(bridge_addr, "next.b32.i2p").await.unwrap();
     let bridge_task = tokio::spawn(async move { bridge.start().await });
 
-    let client_addr = "127.0.0.1:45677".parse::<SocketAddr>().unwrap();
+    let client_addr = config.test_client_addr;
     let mut client = Client::new("tun0", client_addr).await.unwrap();
     let client_task = tokio::spawn(async move { client.start().await });
 

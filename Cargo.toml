@@ -12,7 +12,6 @@ tokio = { version = "1", features = [
     "io-util",
     "time",
 ] }
-
 wintun = "0.4"
 aes-gcm = "0.10"
 x25519-dalek = { version = "2", features = ["static_secrets"] }
@@ -42,6 +41,7 @@ num-bigint = { version = "0.4.6", features = ["rand"] }
 hkdf = "0.12"
 generic-array = "1.2"
 bincode = "2.0.1"
+dotenv = "*"
 
 [workspace.package]
 edition = "2021"

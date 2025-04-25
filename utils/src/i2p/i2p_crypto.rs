@@ -9,7 +9,7 @@ use ed25519_dalek::{
     VerifyingKey, // Added Signature
 };
 use hkdf::Hkdf; // Added Hkdf import
-use num_bigint::{BigUint, RandBigInt};
+use num_bigint::{BigInt, BigUint, RandBigInt};
 use num_traits::One; // Removed unused Zero
 use poly1305::universal_hash::UniversalHash;
 use poly1305::{Key, Poly1305, Tag};
@@ -53,34 +53,22 @@ pub struct SessionKeys {
 }
 
 pub fn mod_inverse(a: &BigUint, m: &BigUint) -> Option<BigUint> {
-    if *a == BigUint::from(0u8) || *m == BigUint::from(0u8) {
+    // Расширенный алгоритм Евклида для BigUint
+    let mut mn = (m.clone(), a.clone());
+    let mut xy = (BigInt::from(0), BigInt::from(1));
+    while mn.1 != BigUint::from(0u8) {
+        let q = &mn.0 / &mn.1;
+        mn = (mn.1.clone(), &mn.0 - &q * &mn.1);
+        xy = (xy.1.clone(), &xy.0 - BigInt::from(q) * &xy.1);
+    }
+    if mn.0 != BigUint::from(1u8) {
         return None;
     }
-    let mut s = BigUint::from(0u8);
-    let mut old_s = BigUint::from(1u8);
-    let mut t = BigUint::from(1u8);
-    let mut old_t = BigUint::from(0u8);
-    let mut r = m.clone();
-    let mut old_r = a.clone();
-    while r != BigUint::from(0u8) {
-        let quotient = &old_r / &r;
-        let temp_r = r.clone();
-        r = old_r - &quotient * &temp_r;
-        old_r = temp_r;
-        let temp_s = s.clone();
-        s = old_s - &quotient * &temp_s;
-        old_s = temp_s;
-        let temp_t = t.clone();
-        t = old_t - &quotient * &temp_t;
-        old_t = temp_t;
+    let mut res = xy.0;
+    while res < BigInt::from(0) {
+        res += BigInt::from(m.clone());
     }
-    if old_r > BigUint::from(1u8) {
-        return None;
-    }
-    while old_s < BigUint::from(0u8) {
-        old_s = old_s + m.clone();
-    }
-    Some(old_s % m)
+    Some(res.to_biguint().unwrap() % m)
 }
 
 #[derive(Clone)]
@@ -113,24 +101,39 @@ impl ElGamalKeypair {
         let k = rand::thread_rng().gen_biguint_below(&(&self.p - BigUint::one()));
         let c1 = self.g.modpow(&k, &self.p);
         let c2 = (data_int * self.public.modpow(&k, &self.p)) % &self.p;
+        let p_len = self.p.to_bytes_be().len();
+        let mut c1_bytes = c1.to_bytes_be();
+        let mut c2_bytes = c2.to_bytes_be();
+        // Дополняем ведущими нулями до длины p
+        if c1_bytes.len() < p_len {
+            let mut pad = vec![0u8; p_len - c1_bytes.len()];
+            pad.extend_from_slice(&c1_bytes);
+            c1_bytes = pad;
+        }
+        if c2_bytes.len() < p_len {
+            let mut pad = vec![0u8; p_len - c2_bytes.len()];
+            pad.extend_from_slice(&c2_bytes);
+            c2_bytes = pad;
+        }
         let mut result = Vec::new();
-        result.extend_from_slice(&c1.to_bytes_be());
-        result.extend_from_slice(&c2.to_bytes_be());
+        result.extend_from_slice(&c1_bytes);
+        result.extend_from_slice(&c2_bytes);
         Ok(result)
     }
 
     pub fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>, CryptoError> {
-        if data.len() < self.p.to_bytes_be().len() * 2 {
+        let p_len = self.p.to_bytes_be().len();
+        if data.len() != p_len * 2 {
             return Err(CryptoError::ElGamalDecryption(
                 "Invalid ciphertext length".to_string(),
             ));
         }
-        let c1 = BigUint::from_bytes_be(&data[..data.len() / 2]);
-        let c2 = BigUint::from_bytes_be(&data[data.len() / 2..]);
+        let c1 = BigUint::from_bytes_be(&data[..p_len]);
+        let c2 = BigUint::from_bytes_be(&data[p_len..]);
         let s = c1.modpow(&self.private, &self.p);
         let s_inv = mod_inverse(&s, &self.p)
             .ok_or_else(|| CryptoError::ElGamalDecryption("No modular inverse".to_string()))?;
-        let m = (c2 * s_inv) % &self.p;
+        let m = (&c2 * &s_inv) % &self.p;
         Ok(m.to_bytes_be())
     }
 }
@@ -360,14 +363,15 @@ mod tests {
         let data = b"test data";
         let mac = poly1305_mac(&key, data);
         assert!(verify_poly1305_mac(&key, data, &mac).is_ok());
-        let wrong_mac = [0u8; 16];
+        let mut wrong_mac = mac;
+        wrong_mac[0] ^= 0xFF;
         assert!(verify_poly1305_mac(&key, data, &wrong_mac).is_err());
     }
 
     #[test]
     fn test_elgamal_encrypt_decrypt() {
         let keypair = ElGamalKeypair::new();
-        let data = b"test";
+        let data = &[42u8]; // 1 байт, гарантированно меньше p
         let encrypted = keypair.encrypt(data).unwrap();
         let decrypted = keypair.decrypt(&encrypted).unwrap();
         assert_eq!(decrypted, data);

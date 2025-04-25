@@ -1,193 +1,35 @@
-PS F:\nlxss> cargo test -p utils --lib 
-warning: value assigned to `found_padding` is never read
-   --> utils\src\headers\headers.rs:298:17
+PS F:\nlxss\utils> cargo test -p utils --lib
+warning: constant `MIN_PADDING_RESERVED_SIZE` is never used
+   --> utils\src\headers\headers.rs:304:15
     |
-298 |         let mut found_padding = false;
-    |                 ^^^^^^^^^^^^^
+304 |         const MIN_PADDING_RESERVED_SIZE: usize = 2 + 4; // 6 bytes
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-    = help: maybe it is overwritten before being read?
-    = note: `#[warn(unused_assignments)]` on by default
+    = note: `#[warn(dead_code)]` on by default
 
 warning: `utils` (lib test) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
-     Running unittests src\lib.rs (target\debug\deps\utils-9e93cba1edb23a60.exe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src\lib.rs (F:\nlxss\target\debug\deps\utils-9e93cba1edb23a60.exe)
 
 running 19 tests
 test crypto::crypto::tests::test_pow_difficulty ... ok
 test crypto::crypto::tests::test_poly1305_mac ... ok
 test crypto::crypto::tests::test_aes_gcm_roundtrip ... ok
 test headers::headers::tests::test_invalid_mac ... ok
+test headers::headers::tests::test_packet_auth ... ok
 test i2p::i2p_crypto::tests::test_aes_gcm_roundtrip ... ok
+test headers::headers::tests::test_packet_shutdown ... ok
 test crypto::crypto::tests::test_x25519_key_exchange ... ok
 test i2p::i2p_crypto::tests::test_poly1305_mac ... ok
 test i2p::i2p_crypto::tests::test_pow_difficulty ... ok
 test i2p::i2p_crypto::tests::test_verify_poly1305_mac_bytes ... ok
-test i2p::i2p_crypto::tests::test_x25519_key_exchange ... ok
-test i2p::i2p_sam::tests::test_sam_api_client ... ignored
 test i2p::i2p_crypto::tests::test_ed25519_sign_verify ... ok
-test headers::headers::tests::test_packet_auth ... FAILED
-test headers::headers::tests::test_packet_shutdown ... FAILED
-test i2p::i2p_crypto::tests::test_sign_verify ... ok
+test i2p::i2p_crypto::tests::test_x25519_key_exchange ... ok
 test i2p::i2p_crypto::tests::test_node_id ... ok
+test i2p::i2p_sam::tests::test_sam_api_client ... ignored
+test i2p::i2p_crypto::tests::test_sign_verify ... ok
 test i2p::i2p_crypto::tests::test_elgamal_encrypt_decrypt ... ok
-test crypto::crypto::tests::test_compute_pow ... ok
 test i2p::i2p_crypto::tests::test_compute_pow ... ok
+test crypto::crypto::tests::test_compute_pow ... ok
 
-failures:
-
----- headers::headers::tests::test_packet_auth stdout ----
-
-thread 'headers::headers::tests::test_packet_auth' panicked at utils\src\headers\headers.rs:454:58:
-called `Result::unwrap()` on an `Err` value: InvalidMac
-stack backtrace:
-   0:     0x7ff6f1278581 - std::backtrace_rs::backtrace::win64::trace
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85 
-   1:     0x7ff6f1278581 - std::backtrace_rs::backtrace::trace_unsynchronized
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66   
-   2:     0x7ff6f1278581 - std::sys::backtrace::_print_fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:66
-   3:     0x7ff6f1278581 - std::sys::backtrace::impl$0::print::impl$0::fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:39
-   4:     0x7ff6f129895a - core::fmt::rt::Argument::fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\fmt\rt.rs:177
-   5:     0x7ff6f129895a - core::fmt::write
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\fmt\mod.rs:1449
-   6:     0x7ff6f1273b37 - std::io::Write::write_fmt<alloc::vec::Vec<u8,alloc::alloc::Global> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\io\mod.rs:1890
-   7:     0x7ff6f12783c5 - std::sys::backtrace::BacktraceLock::print
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:42
-   8:     0x7ff6f127a9f0 - std::panicking::default_hook::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:298
-   9:     0x7ff6f127a786 - std::panicking::default_hook
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:322
-  10:     0x7ff6f106b350 - alloc::boxed::impl$30::call
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1990
-  11:     0x7ff6f106b350 - test::test_main::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:135
-  12:     0x7ff6f127b60e - alloc::boxed::impl$30::call
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1990
-  13:     0x7ff6f127b60e - std::panicking::rust_panic_with_hook
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:839
-  14:     0x7ff6f127b369 - std::panicking::begin_panic_handler::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:704
-  15:     0x7ff6f12790ef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::begin_panic_handler::closure_env$0,never$>       
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:168
-  16:     0x7ff6f127af6e - std::panicking::begin_panic_handler
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:695
-  17:     0x7ff6f12a1fd1 - core::panicking::panic_fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\panicking.rs:75
-  18:     0x7ff6f12a24e0 - core::result::unwrap_failed
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\result.rs:1704
-  19:     0x7ff6f1017e12 - enum2$<core::result::Result<utils::headers::headers::Packet,enum2$<utils::headers::headers::PacketError> > >::unwrap
-                               at C:\Users\zahem\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\src\rust\library\core\src\result.rs:1109
-  20:     0x7ff6f1017e12 - utils::headers::headers::tests::test_packet_auth
-                               at F:\nlxss\utils\src\headers\headers.rs:454
-  21:     0x7ff6f101bd18 - utils::headers::headers::tests::test_packet_auth::closure$0
-                               at F:\nlxss\utils\src\headers\headers.rs:438
-  22:     0x7ff6f10134d2 - core::ops::function::FnOnce::call_once<utils::headers::headers::tests::test_packet_auth::closure_env$0,tuple$<> >
-                               at C:\Users\zahem\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\src\rust\library\core\src\ops\function.rs:250
-  23:     0x7ff6f10727f0 - core::ops::function::FnOnce::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\ops\function.rs:250
-  24:     0x7ff6f10727f0 - test::__rust_begin_short_backtrace<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > (*)()>
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:637
-  25:     0x7ff6f1070ed0 - test::run_test_in_process
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:660
-  26:     0x7ff6f1070ed0 - test::run_test::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:581
-  27:     0x7ff6f102b052 - test::run_test::closure$1
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:611
-  28:     0x7ff6f102b052 - std::sys::backtrace::__rust_begin_short_backtrace<test::run_test::closure_env$1,tuple$<> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:152
-  29:     0x7ff6f102f61f - core::ops::function::FnOnce::call_once<std::thread::impl$0::spawn_unchecked_::closure_env$1<test::run_test::closure_env$1,tuple$<> >,tuple$<> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\ops\function.rs:250
-  30:     0x7ff6f128726d - alloc::boxed::impl$28::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1976
-  31:     0x7ff6f128726d - alloc::boxed::impl$28::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1976
-  32:     0x7ff6f128726d - std::sys::pal::windows::thread::impl$0::new::thread_start
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\pal\windows\thread.rs:56
-  33:     0x7ffa26afe8d7 - BaseThreadInitThunk
-  34:     0x7ffa281314fc - RtlUserThreadStart
-
----- headers::headers::tests::test_packet_shutdown stdout ----
-
-thread 'headers::headers::tests::test_packet_shutdown' panicked at utils\src\headers\headers.rs:432:58:
-called `Result::unwrap()` on an `Err` value: InvalidMac
-stack backtrace:
-   0:     0x7ff6f1278581 - std::backtrace_rs::backtrace::win64::trace
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85 
-   1:     0x7ff6f1278581 - std::backtrace_rs::backtrace::trace_unsynchronized
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66   
-   2:     0x7ff6f1278581 - std::sys::backtrace::_print_fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:66
-   3:     0x7ff6f1278581 - std::sys::backtrace::impl$0::print::impl$0::fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:39
-   4:     0x7ff6f129895a - core::fmt::rt::Argument::fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\fmt\rt.rs:177
-   5:     0x7ff6f129895a - core::fmt::write
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\fmt\mod.rs:1449
-   6:     0x7ff6f1273b37 - std::io::Write::write_fmt<alloc::vec::Vec<u8,alloc::alloc::Global> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\io\mod.rs:1890
-   7:     0x7ff6f12783c5 - std::sys::backtrace::BacktraceLock::print
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:42
-   8:     0x7ff6f127a9f0 - std::panicking::default_hook::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:298
-   9:     0x7ff6f127a786 - std::panicking::default_hook
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:322
-  10:     0x7ff6f106b350 - alloc::boxed::impl$30::call
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1990
-  11:     0x7ff6f106b350 - test::test_main::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:135
-  12:     0x7ff6f127b60e - alloc::boxed::impl$30::call
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1990
-  13:     0x7ff6f127b60e - std::panicking::rust_panic_with_hook
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:839
-  14:     0x7ff6f127b369 - std::panicking::begin_panic_handler::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:704
-  15:     0x7ff6f12790ef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::begin_panic_handler::closure_env$0,never$>       
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:168
-  16:     0x7ff6f127af6e - std::panicking::begin_panic_handler
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\panicking.rs:695
-  17:     0x7ff6f12a1fd1 - core::panicking::panic_fmt
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\panicking.rs:75
-  18:     0x7ff6f12a24e0 - core::result::unwrap_failed
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\result.rs:1704
-  19:     0x7ff6f10174b3 - enum2$<core::result::Result<utils::headers::headers::Packet,enum2$<utils::headers::headers::PacketError> > >::unwrap
-                               at C:\Users\zahem\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\src\rust\library\core\src\result.rs:1109
-  20:     0x7ff6f10174b3 - utils::headers::headers::tests::test_packet_shutdown
-                               at F:\nlxss\utils\src\headers\headers.rs:432
-  21:     0x7ff6f101bce8 - utils::headers::headers::tests::test_packet_shutdown::closure$0
-                               at F:\nlxss\utils\src\headers\headers.rs:409
-  22:     0x7ff6f10137f2 - core::ops::function::FnOnce::call_once<utils::headers::headers::tests::test_packet_shutdown::closure_env$0,tuple$<> >
-                               at C:\Users\zahem\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\src\rust\library\core\src\ops\function.rs:250
-  23:     0x7ff6f10727f0 - core::ops::function::FnOnce::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\ops\function.rs:250
-  24:     0x7ff6f10727f0 - test::__rust_begin_short_backtrace<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > (*)()>
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:637
-  25:     0x7ff6f1070ed0 - test::run_test_in_process
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:660
-  26:     0x7ff6f1070ed0 - test::run_test::closure$0
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:581
-  27:     0x7ff6f102b052 - test::run_test::closure$1
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\test\src\lib.rs:611
-  28:     0x7ff6f102b052 - std::sys::backtrace::__rust_begin_short_backtrace<test::run_test::closure_env$1,tuple$<> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\backtrace.rs:152
-  29:     0x7ff6f102f61f - core::ops::function::FnOnce::call_once<std::thread::impl$0::spawn_unchecked_::closure_env$1<test::run_test::closure_env$1,tuple$<> >,tuple$<> >
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\core\src\ops\function.rs:250
-  30:     0x7ff6f128726d - alloc::boxed::impl$28::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1976
-  31:     0x7ff6f128726d - alloc::boxed::impl$28::call_once
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\alloc\src\boxed.rs:1976
-  32:     0x7ff6f128726d - std::sys::pal::windows::thread::impl$0::new::thread_start
-                               at /rustc/05f9846f893b09a1be1fc8560e33fc3c815cfecb/library\std\src\sys\pal\windows\thread.rs:56
-  33:     0x7ffa26afe8d7 - BaseThreadInitThunk
-  34:     0x7ffa281314fc - RtlUserThreadStart
-
-
-failures:
-    headers::headers::tests::test_packet_auth
-    headers::headers::tests::test_packet_shutdown
-
-test result: FAILED. 16 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.80s
-
-error: test failed, to rerun pass `-p utils --lib`
+test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.74s

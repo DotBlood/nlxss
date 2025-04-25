@@ -29,3 +29,27 @@
     "details": "All test addresses now from .env via Config::from_env()"
   }
 ]
+{"details":{"address":"127.0.0.1:4567","local_id":"b91a9e288ca64c4c599fd1699b1c3a9cfd8d710d"},"event":"NetDb initialized","timestamp":1745540398}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:4567"]},"event":"Node added","timestamp":1745540398}
+{"details":{"count":11,"require_ntcp2":true,"returned":0,"target":"b91a9e288ca64c4c599fd1699b1c3a9cfd8d710d"},"event":"Nodes queried","timestamp":1745540398}
+{"details":{"address":"127.0.0.1:45677","local_id":"1a42c7551c165bf8271ad6e3bfba921f432e1ac8"},"event":"NetDb initialized","timestamp":1745540398}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:45677"]},"event":"Node added","timestamp":1745540398}
+{"details":{"count":11,"require_ntcp2":true,"returned":1,"target":"1a42c7551c165bf8271ad6e3bfba921f432e1ac8"},"event":"Nodes queried","timestamp":1745540398}
+{"details":{"address":"127.0.0.1:4567","local_id":"78e886b7d868a2cc1e3e2e1fb07c94df4e214af0"},"event":"NetDb initialized","timestamp":1745541279}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:4567"]},"event":"Node added","timestamp":1745541279}
+{"details":{"count":11,"require_ntcp2":true,"returned":0,"target":"78e886b7d868a2cc1e3e2e1fb07c94df4e214af0"},"event":"Nodes queried","timestamp":1745541279}
+{"details":{"address":"127.0.0.1:45677","local_id":"eba37772866b0e8a28fda3491f395f7949433d3c"},"event":"NetDb initialized","timestamp":1745541279}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:45677"]},"event":"Node added","timestamp":1745541279}
+{"details":{"count":11,"require_ntcp2":true,"returned":1,"target":"eba37772866b0e8a28fda3491f395f7949433d3c"},"event":"Nodes queried","timestamp":1745541279}
+{"details":{"address":"127.0.0.1:45677","local_id":"0cea7e0478421fe9e5aaad98985453caf8d93cd0"},"event":"NetDb initialized","timestamp":1745541297}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:45677"]},"event":"Node added","timestamp":1745541297}
+{"details":{"count":11,"require_ntcp2":true,"returned":1,"target":"0cea7e0478421fe9e5aaad98985453caf8d93cd0"},"event":"Nodes queried","timestamp":1745541297}
+{"details":{"address":"127.0.0.1:4567","local_id":"6bcc7a8fb57297eebb5e02400c12eec6a90f5f74"},"event":"NetDb initialized","timestamp":1745541297}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:4567"]},"event":"Node added","timestamp":1745541297}
+{"details":{"count":11,"require_ntcp2":true,"returned":0,"target":"6bcc7a8fb57297eebb5e02400c12eec6a90f5f74"},"event":"Nodes queried","timestamp":1745541297}
+{"details":{"address":"127.0.0.1:4567","local_id":"e4f2a2ed312d892a8afe829e1ffadcc99544e5a9"},"event":"NetDb initialized","timestamp":1745541329}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:4567"]},"event":"Node added","timestamp":1745541329}
+{"details":{"count":11,"require_ntcp2":true,"returned":0,"target":"e4f2a2ed312d892a8afe829e1ffadcc99544e5a9"},"event":"Nodes queried","timestamp":1745541329}
+{"details":{"address":"127.0.0.1:45677","local_id":"81ece987c0b9d5049e2c969d4b8266bf87ebd569"},"event":"NetDb initialized","timestamp":1745541329}
+{"details":{"node_id":"0101010101010101010101010101010101010101","transports":["NTCP2:127.0.0.1:45677"]},"event":"Node added","timestamp":1745541329}
+{"details":{"count":11,"require_ntcp2":true,"returned":1,"target":"81ece987c0b9d5049e2c969d4b8266bf87ebd569"},"event":"Nodes queried","timestamp":1745541329}

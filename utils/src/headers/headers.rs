@@ -84,28 +84,48 @@ impl PacketOption {
         let mut options = Vec::new();
         let mut found_padding = false;
         while buf.has_remaining() {
+            // Need at least 2 bytes to check for padding or option header (type+len)
             if buf.remaining() < 2 {
-                return Err(PacketError::InvalidOption);
+                // Not enough bytes left for padding or another option header.
+                // Since padding is mandatory after options, this indicates an error
+                // or premature end of buffer if no options were parsed.
+                // If options were parsed, padding MUST follow.
+                // If no options, padding must still exist before reserved.
+                break; // Exit loop, found_padding remains false
             }
+
+            // Peek at the next two bytes to check for padding
+            let peek_buf = buf.chunk();
+            if peek_buf[0] == 0 && peek_buf[1] == 0 {
+                found_padding = true;
+                buf.advance(2); // Consume the padding bytes
+                break; // Padding found, stop parsing options
+            }
+
+            // Not padding, so it must be an option header (type + len)
             let opt_type = buf.get_u8();
             let opt_len = buf.get_u8() as usize;
-            // Если встретили padding (нулевые байты), корректно завершаем парсинг
-            if opt_type == 0 && opt_len == 0 {
-                found_padding = true;
-                break;
+
+            // Option length 0 is only valid for padding, which we handled above.
+            if opt_len == 0 {
+                return Err(PacketError::InvalidOption); // Invalid zero length for non-padding
             }
-            if opt_len == 0 || buf.remaining() < opt_len {
-                return Err(PacketError::InvalidOption);
+
+            // Check if there are enough bytes remaining for the option data
+            if buf.remaining() < opt_len {
+                return Err(PacketError::InsufficientBuffer(opt_len, buf.remaining()));
             }
+
+            // Consume and parse the option data
             let opt_data = buf.copy_to_bytes(opt_len);
+
             match opt_type {
                 0x03 => {
-                    if opt_len != 8 {
-                        return Err(PacketError::InvalidOption);
-                    }
+                    // ProofOfWork
                     options.push(PacketOption::ProofOfWork(opt_data.to_vec()));
                 }
                 0x04 => {
+                    // Address
                     if opt_len == 4 {
                         let mut addr = [0u8; 4];
                         addr.copy_from_slice(&opt_data);
@@ -115,33 +135,34 @@ impl PacketOption {
                         addr.copy_from_slice(&opt_data);
                         options.push(PacketOption::AddressIpv6(addr));
                     } else if opt_len == 60 {
+                        // I2P .b32.i2p address
                         let domain = String::from_utf8(opt_data.to_vec())
                             .map_err(|_| PacketError::InvalidOption)?;
-                        if domain.ends_with(".b32.i2p") {
-                            options.push(PacketOption::AddressI2p(domain));
-                        } else {
-                            return Err(PacketError::InvalidOption);
-                        }
+                        options.push(PacketOption::AddressI2p(domain));
                     } else if opt_len > 0 && opt_len <= 255 {
+                        // Domain name
                         let domain = String::from_utf8(opt_data.to_vec())
                             .map_err(|_| PacketError::InvalidOption)?;
                         options.push(PacketOption::AddressDomain(domain));
                     } else {
-                        return Err(PacketError::InvalidOption);
+                        return Err(PacketError::InvalidOption); // Unknown address length
                     }
                 }
                 0x05 if opt_len == 2 => {
+                    // Port
                     let port = u16::from_be_bytes([opt_data[0], opt_data[1]]);
                     options.push(PacketOption::Port(port));
                 }
-                0x06 if opt_len == 1 => options.push(PacketOption::CommandCode(opt_data[0])),
-                0x07 if opt_len == 1 => options.push(PacketOption::ErrorCode(opt_data[0])),
+                0x06 if opt_len == 1 => options.push(PacketOption::CommandCode(opt_data[0])), // CommandCode
+                0x07 if opt_len == 1 => options.push(PacketOption::ErrorCode(opt_data[0])), // ErrorCode
                 0x08 if opt_len == 64 => {
+                    // Signature
                     let mut sig = [0u8; 64];
                     sig.copy_from_slice(&opt_data);
                     options.push(PacketOption::Signature(sig));
                 }
                 0x09 if opt_len == 8 => {
+                    // Timestamp
                     let ts = u64::from_be_bytes(
                         opt_data[..8]
                             .try_into()
@@ -150,6 +171,7 @@ impl PacketOption {
                     options.push(PacketOption::Timestamp(ts));
                 }
                 0x0A if opt_len == 8 => {
+                    // SequenceNumber
                     let seq = u64::from_be_bytes(
                         opt_data[..8]
                             .try_into()
@@ -158,10 +180,12 @@ impl PacketOption {
                     options.push(PacketOption::SequenceNumber(seq));
                 }
                 _ => {
+                    // Unknown option type or invalid length for a known type
                     return Err(PacketError::InvalidOption);
                 }
             }
         }
+        // Return the parsed options and whether padding was found at the end.
         Ok((options, found_padding))
     }
 
@@ -273,48 +297,58 @@ impl PacketHeader {
     }
 
     pub fn parse(buf: &mut Bytes) -> Result<Self, PacketError> {
-        if buf.remaining() < Self::MIN_SIZE {
+        // MIN_SIZE should account for fixed fields + padding + reserved
+        // 1(ver)+1(type)+4(sid)+2(len)+1(flags)+12(nonce) + 2(padding) + 4(reserved) = 27
+        // We check for minimum possible size first.
+        const MIN_FIXED_HEADER_SIZE: usize = 1 + 1 + 4 + 2 + 1 + 12; // 21 bytes
+        const MIN_PADDING_RESERVED_SIZE: usize = 2 + 4; // 6 bytes
+
+        if buf.remaining() < MIN_FIXED_HEADER_SIZE {
             return Err(PacketError::InsufficientBuffer(
-                Self::MIN_SIZE,
+                MIN_FIXED_HEADER_SIZE,
                 buf.remaining(),
             ));
         }
+
         let version = buf.get_u8();
         if version != 0x00 {
-            // Ожидаем версию 0x00
             return Err(PacketError::InvalidVersion(version));
         }
         let packet_type = PacketType::from(buf.get_u8());
         let session_id = buf.get_u32();
-        let length = buf.get_u16();
+        let length = buf.get_u16(); // This is payload length, NOT header length
         let flags = buf.get_u8();
         let mut nonce = [0u8; 12];
         buf.copy_to_slice(&mut nonce);
         if nonce.iter().all(|&x| x == 0) {
             return Err(PacketError::InvalidNonce);
         }
-        // Парсим опции до padding, затем сразу читаем reserved (4 байта)
-        let mut options = Vec::new();
-        let mut found_padding = false;
-        if buf.remaining() > 4 {
-            let mut options_buf = buf.split_to(buf.remaining() - 4);
-            let (opts, padding) = PacketOption::parse_all(&mut options_buf)?;
-            options = opts;
-            found_padding = padding;
-            if !found_padding {
-                return Err(PacketError::InvalidOption);
-            }
+
+        // Parse options directly from the buffer.
+        // parse_all will consume bytes up to and including the padding.
+        let (options, found_padding) = PacketOption::parse_all(buf)?;
+
+        if !found_padding {
+            // If parse_all reached the end without finding padding, it's an error,
+            // unless the buffer ended exactly where padding should have started.
+            // However, our format mandates padding, so its absence is an error.
+            return Err(PacketError::InvalidOption); // Padding is mandatory
         }
-        if buf.remaining() != 4 {
-            return Err(PacketError::InvalidOption);
+
+        // After parse_all consumes padding, check for reserved bytes.
+        if buf.remaining() < 4 {
+            return Err(PacketError::InsufficientBuffer(4, buf.remaining()));
         }
         let mut reserved = [0u8; 4];
         buf.copy_to_slice(&mut reserved);
+
+        // Now 'buf' should be positioned at the beginning of the payload.
+
         Ok(PacketHeader {
             version,
             packet_type,
             session_id,
-            length,
+            length, // Payload length
             flags,
             nonce,
             options,
@@ -362,8 +396,9 @@ impl Packet {
     }
 
     pub fn parse(buf: &mut Bytes, mac_key: &[u8; 32]) -> Result<Self, PacketError> {
-        let mut header_buf = buf.clone();
-        let header = PacketHeader::parse(&mut header_buf)?;
+        // парсим заголовок прямо из оригинального буфера, чтобы курсор продвинулся
+        let header = PacketHeader::parse(buf)?;
+
         if buf.remaining() < header.length as usize + 16 {
             return Err(PacketError::InsufficientBuffer(
                 header.length as usize + 16,

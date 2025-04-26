@@ -1,35 +1,234 @@
-PS F:\nlxss\utils> cargo test -p utils --lib
-warning: constant `MIN_PADDING_RESERVED_SIZE` is never used
-   --> utils\src\headers\headers.rs:304:15
-    |
-304 |         const MIN_PADDING_RESERVED_SIZE: usize = 2 + 4; // 6 bytes
-    |               ^^^^^^^^^^^^^^^^^^^^^^^^^
-    |
-    = note: `#[warn(dead_code)]` on by default
+PS F:\nlxss> cargo tarpaulin --out Html --workspace --ignore-tests --fail-under 90
+2025-04-26T09:06:23.381549Z  INFO cargo_tarpaulin::config: Creating config
+2025-04-26T09:06:24.663230Z  INFO cargo_tarpaulin: Running Tarpaulin
+2025-04-26T09:06:24.663328Z  INFO cargo_tarpaulin: Building project
+2025-04-26T09:06:24.663409Z  INFO cargo_tarpaulin::cargo: Cleaning project
+   Compiling proc-macro2 v1.0.95
+   Compiling unicode-ident v1.0.18
+   Compiling cfg-if v1.0.0
+   Compiling typenum v1.18.0
+   Compiling version_check v0.9.5
+   Compiling windows_x86_64_msvc v0.52.6
+   Compiling autocfg v1.4.0
+   Compiling subtle v2.6.1
+   Compiling cpufeatures v0.2.17
+   Compiling pin-project-lite v0.2.16
+   Compiling memchr v2.7.4
+   Compiling semver v1.0.26
+   Compiling getrandom v0.2.16                               
+   Compiling opaque-debug v0.3.1
+   Compiling zerocopy v0.8.24
+   Compiling serde v1.0.219
+   Compiling bytes v1.10.1                               
+   Compiling log v0.4.27                               
+   Compiling rand_core v0.6.4                               
+   Compiling signature v2.2.0                               
+   Compiling generic-array v0.14.7                               
+   Compiling syn v1.0.109                               
+   Compiling serde_json v1.0.140                               
+   Compiling num-traits v0.2.19                               
+   Compiling thiserror v1.0.69                               
+   Compiling ed25519 v2.2.3                               
+   Compiling windows-targets v0.52.6                               
+   Compiling rustc_version v0.4.1                               
+   Compiling windows-sys v0.52.0
+   Compiling itoa v1.0.15                               
+   Compiling ryu v1.0.20                               
+   Compiling base32 v0.4.0                               
+   Compiling hex v0.4.3
+   Compiling dotenv v0.15.0
+   Compiling aho-corasick v1.1.3                               
+   Compiling futures-core v0.3.31                               
+   Compiling regex-syntax v0.8.5                               
+   Compiling crossbeam-utils v0.8.21
+   Compiling quote v1.0.40                               
+   Compiling curve25519-dalek v4.1.3                               
+   Compiling snow v0.9.6                               
+   Compiling syn v2.0.100                               
+   Compiling generic-array v1.2.0                               
+   Compiling num-integer v0.1.46                               
+   Compiling windows-sys v0.59.0                               
+   Compiling slab v0.4.9                               
+   Compiling futures-sink v0.3.31                               
+   Compiling futures-io v0.3.31                               
+   Compiling crypto-common v0.1.6                               
+   Compiling block-buffer v0.10.4                               
+   Compiling inout v0.1.4                               
+   Compiling universal-hash v0.5.1
+   Compiling digest v0.10.7                               
+   Compiling aead v0.5.2                               
+   Compiling polyval v0.6.2                               
+   Compiling ppv-lite86 v0.2.21                               
+   Compiling poly1305 v0.8.0
+   Compiling sha2 v0.10.8                               
+   Compiling ghash v0.5.1                               
+   Compiling hmac v0.12.1                               
+   Compiling blake2 v0.10.6
+   Compiling sha1 v0.10.6
+   Compiling rand_chacha v0.3.1                               
+   Compiling hkdf v0.12.4                               
+   Compiling mio v1.0.3                               
+   Compiling socket2 v0.5.9                               
+   Compiling regex-automata v0.4.9                               
+   Compiling concurrent-queue v2.5.0                               
+   Compiling rand v0.8.5                               
+   Compiling windows-link v0.1.1                               
+   Compiling parking v2.2.1                               
+   Compiling chrono v0.4.40                               
+   Compiling event-listener v5.4.0                               
+   Compiling futures-channel v0.3.31
+   Compiling either v1.15.0                               
+   Compiling num-bigint v0.4.6
+   Compiling futures-task v0.3.31
+   Compiling pin-utils v0.1.0
+   Compiling fastrand v2.3.0                               
+   Compiling predicates-core v1.0.9                               
+   Compiling itertools v0.10.5                               
+   Compiling event-listener-strategy v0.5.4                               
+   Compiling float-cmp v0.9.0                               
+   Compiling normalize-line-endings v0.3.0
+   Compiling difflib v0.4.0                               
+   Compiling termtree v0.5.1                               
+   Compiling thiserror v2.0.12                               
+   Compiling atomic-waker v1.1.2
+   Compiling predicates-tree v1.0.12
+   Compiling regex v1.11.1
+   Compiling piper v0.2.4                               
+   Compiling async-channel v2.3.1                               
+   Compiling futures-lite v2.6.0                               
+   Compiling downcast v0.11.0                               
+   Compiling predicates v2.1.5                               
+   Compiling lazy_static v1.5.0
+   Compiling async-task v4.7.1
+   Compiling getrandom v0.3.2                               
+   Compiling fragile v2.0.1
+   Compiling libc v0.2.172                               
+   Compiling libloading v0.8.6
+   Compiling blocking v1.6.1                               
+   Compiling virtue v0.0.18
+   Compiling unty v0.0.4                               
+   Compiling once_cell v1.21.3                               
+   Compiling humantime v2.2.0                               
+   Compiling bincode_derive v2.0.1
+   Compiling bincode v2.0.1
+   Compiling c2rust-bitfields-derive v0.19.0
+   Compiling mockall_derive v0.11.4
+   Compiling zeroize_derive v1.4.2
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling tokio-macros v2.5.0
+   Compiling serde_derive v1.0.219
+   Compiling thiserror-impl v1.0.69
+   Compiling futures-macro v0.3.31
+   Compiling thiserror-impl v2.0.12
+   Compiling c2rust-bitfields v0.19.0                               
+   Compiling tokio v1.44.2                               
+   Compiling zeroize v1.8.1                               
+   Compiling futures-util v0.3.31
+   Compiling cipher v0.4.4                               
+   Compiling chacha20 v0.9.1                               
+   Compiling aes v0.8.4
+   Compiling ctr v0.9.2
+   Compiling chacha20poly1305 v0.10.1                               
+   Compiling aes-gcm v0.10.3                               
+   Compiling winapi-util v0.1.9
+   Compiling winreg v0.55.0
+   Compiling x25519-dalek v2.0.1                               
+   Compiling ed25519-dalek v2.1.1                               
+   Compiling termcolor v1.4.1                               
+   Compiling is-terminal v0.4.16                               
+   Compiling tempfile v3.19.1                               
+   Compiling env_logger v0.10.2                               
+   Compiling mockall v0.11.4                               
+   Compiling futures-executor v0.3.31
+   Compiling futures v0.3.31
+   Compiling wintun-bindings v0.7.31
+   Compiling tokio-util v0.7.15
+   Compiling tun v0.7.18
+   Compiling utils v0.0.1 (F:\nlxss\utils)
+   Compiling p2p v0.1.0 (F:\nlxss\p2p)
+   Compiling bridge v0.0.1 (F:\nlxss\bridge)
+   Compiling client v0.0.1 (F:\nlxss\client)
+   Compiling server v0.1.0 (F:\nlxss\server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.93s                               
+2025-04-26T09:06:59.733871Z  INFO cargo_tarpaulin::process_handling: running F:\nlxss\target\debug\deps\utils-25601a0b5c58dd4f.exe
+2025-04-26T09:06:59.734200Z  INFO cargo_tarpaulin::process_handling: Setting LLVM_PROFILE_FILE
 
-warning: `utils` (lib test) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
-     Running unittests src\lib.rs (F:\nlxss\target\debug\deps\utils-9e93cba1edb23a60.exe)
-
-running 19 tests
-test crypto::crypto::tests::test_pow_difficulty ... ok
-test crypto::crypto::tests::test_poly1305_mac ... ok
+running 32 tests
+test config::tests::test_config_from_env_custom ... ok
+test config::tests::test_config_from_env_defaults ... ok
 test crypto::crypto::tests::test_aes_gcm_roundtrip ... ok
+test crypto::crypto::tests::test_compute_pow ... ok
+test crypto::crypto::tests::test_poly1305_mac ... ok
+test crypto::crypto::tests::test_pow_difficulty ... ok
+test crypto::crypto::tests::test_x25519_key_exchange ... ok
 test headers::headers::tests::test_invalid_mac ... ok
 test headers::headers::tests::test_packet_auth ... ok
-test i2p::i2p_crypto::tests::test_aes_gcm_roundtrip ... ok
 test headers::headers::tests::test_packet_shutdown ... ok
-test crypto::crypto::tests::test_x25519_key_exchange ... ok
+test i2p::i2np::tests::test_i2np_message_from_wrong_packet_type ... ok
+test i2p::i2np::tests::test_i2np_message_serialize_deserialize ... ok
+test i2p::i2np::tests::test_i2np_message_to_from_packet ... ok
+test i2p::i2p_crypto::tests::test_aes_gcm_roundtrip ... ok
+test i2p::i2p_crypto::tests::test_compute_pow ... ok
+test i2p::i2p_crypto::tests::test_ed25519_sign_verify ... ok
+test i2p::i2p_crypto::tests::test_elgamal_encrypt_decrypt ... ok
+test i2p::i2p_crypto::tests::test_node_id ... ok
 test i2p::i2p_crypto::tests::test_poly1305_mac ... ok
 test i2p::i2p_crypto::tests::test_pow_difficulty ... ok
-test i2p::i2p_crypto::tests::test_verify_poly1305_mac_bytes ... ok
-test i2p::i2p_crypto::tests::test_ed25519_sign_verify ... ok
-test i2p::i2p_crypto::tests::test_x25519_key_exchange ... ok
-test i2p::i2p_crypto::tests::test_node_id ... ok
-test i2p::i2p_sam::tests::test_sam_api_client ... ignored
 test i2p::i2p_crypto::tests::test_sign_verify ... ok
-test i2p::i2p_crypto::tests::test_elgamal_encrypt_decrypt ... ok
-test i2p::i2p_crypto::tests::test_compute_pow ... ok
-test crypto::crypto::tests::test_compute_pow ... ok
+test i2p::i2p_crypto::tests::test_verify_poly1305_mac_bytes ... ok
+test i2p::i2p_crypto::tests::test_x25519_key_exchange ... ok
+test i2p::i2p_netdb::tests::test_find_closest_nodes ... ok
+test i2p::i2p_netdb::tests::test_find_closest_nodes_empty ... ok
+test i2p::i2p_netdb::tests::test_handle_i2np_message_lookup ... ok
+test i2p::i2p_netdb::tests::test_handle_i2np_message_lookup_not_found ... ok
+test i2p::i2p_netdb::tests::test_handle_i2np_message_store ... ok
+test i2p::i2p_netdb::tests::test_netdb_log_event ... ok
+test i2p::i2p_netdb::tests::test_netdb_new ... ok
+test i2p::i2p_netdb::tests::test_store_and_lookup_router_info ... ok
+test i2p::i2p_netdb::tests::test_store_router_info_invalid_node_id ... ok
 
-test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+2025-04-26T09:07:03.122914Z  INFO cargo_tarpaulin::statemachine::instrumented: For binary: target\debug\deps\utils-25601a0b5c58dd4f.exe
+2025-04-26T09:07:03.123028Z  INFO cargo_tarpaulin::statemachine::instrumented: Generated: target\tarpaulin\profraws\utils-25601a0b5c58dd4f.exe_14737472991385972035_0-18800.profraw
+2025-04-26T09:07:03.123137Z  INFO cargo_tarpaulin::statemachine::instrumented: Merging coverage reports
+2025-04-26T09:07:03.153429Z  INFO cargo_tarpaulin::statemachine::instrumented: Mapping coverage data to source
+2025-04-26T09:07:03.369136Z  INFO cargo_tarpaulin::process_handling: running F:\nlxss\target\debug\deps\headers-8fef354dd41f666f.exe
+2025-04-26T09:07:03.369746Z  INFO cargo_tarpaulin::process_handling: Setting LLVM_PROFILE_FILE
+
+running 12 tests
+test test_packet_clone_and_eq ... ok
+test test_packet_header_invalid_length ... ok
+test test_packet_header_invalid_nonce ... ok
+test test_packet_header_new_valid ... ok
+test test_packet_header_too_many_options ... ok
+test test_packet_header_write_read ... ok
+test test_packet_new_verify_mac ... FAILED
+test test_packet_option_parse_all_invalid ... ok
+test test_packet_option_parse_all_padding ... ok
+test test_packet_parse_incomplete_data ... ok
+test test_packet_parse_invalid_mac ... FAILED
+test test_packet_to_from_bytes ... ok
+
+failures:
+
+---- test_packet_new_verify_mac stdout ----
+
+thread 'test_packet_new_verify_mac' panicked at utils\tests\headers.rs:121:5:
+assertion failed: packet.verify_mac(&wrong_mac_key).is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- test_packet_parse_invalid_mac stdout ----
+
+thread 'test_packet_parse_invalid_mac' panicked at utils\tests\headers.rs:165:5:
+assertion failed: matches!(parse_result, Err(PacketError::InvalidMac))
+
+
+failures:
+    test_packet_new_verify_mac
+    test_packet_parse_invalid_mac
+
+test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+2025-04-26T09:07:03.514363Z ERROR cargo_tarpaulin: Test failed during run
+Error: "Test failed during run"

@@ -47,3 +47,68 @@ impl Config {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+
+    #[test]
+    fn test_config_from_env_defaults() {
+        // Ensure env vars are unset for this test
+        env::remove_var("CLIENT_ADDR");
+        env::remove_var("BRIDGE_ADDR");
+        env::remove_var("SERVER_ADDR");
+        env::remove_var("SAM_ADDR");
+        env::remove_var("LOG_PATH");
+        env::remove_var("TEST_CLIENT_ADDR");
+        env::remove_var("TEST_BRIDGE_ADDR");
+
+        let config = Config::from_env();
+
+        assert_eq!(
+            config.client_addr,
+            "127.0.0.1:4567".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(
+            config.bridge_addr,
+            "127.0.0.1:4568".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(
+            config.server_addr,
+            "127.0.0.1:4569".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(
+            config.sam_addr,
+            "127.0.0.1:7656".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(config.log_path, PathBuf::from("logs"));
+        assert_eq!(
+            config.test_client_addr,
+            "127.0.0.1:4570".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(
+            config.test_bridge_addr,
+            "127.0.0.1:4571".parse::<SocketAddr>().unwrap()
+        );
+    }
+
+    #[test]
+    fn test_config_from_env_custom() {
+        // Set custom env vars
+        env::set_var("CLIENT_ADDR", "192.168.1.100:8000");
+        env::set_var("LOG_PATH", "/var/log/nlxss");
+
+        let config = Config::from_env();
+
+        assert_eq!(
+            config.client_addr,
+            "192.168.1.100:8000".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(config.log_path, PathBuf::from("/var/log/nlxss"));
+
+        // Clean up env vars
+        env::remove_var("CLIENT_ADDR");
+        env::remove_var("LOG_PATH");
+    }
+}

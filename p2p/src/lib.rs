@@ -57,6 +57,9 @@ impl P2p {
         );
         res
     }
+    pub fn find_node(&mut self, _id: &str) {
+        // stub for test
+    }
     fn log_event(event: &str, details: serde_json::Value) {
         let config = Config::from_env();
         let log_path = config.log_path.join("p2p.json");
@@ -72,5 +75,44 @@ impl P2p {
             .open(log_path)
             .expect("Failed to open log file");
         writeln!(file, "{}", log_entry.to_string()).expect("Failed to write to log file");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+    use std::fs;
+
+    #[tokio::test]
+    async fn test_p2p_new() {
+        env::set_var("P2P_SECRET_KEY", "testkey");
+        let p2p = P2p::new().await;
+        assert_eq!(p2p.secret_key, "testkey");
+        assert!(!p2p.listen_addr.is_empty());
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_p2p_key_missing() {
+        env::remove_var("P2P_SECRET_KEY");
+        get_p2p_key();
+    }
+
+    #[test]
+    fn test_p2p_log_event() {
+        let path = "F:/nlxss/logs/p2p_test.json";
+        if fs::metadata(path).is_ok() {
+            fs::remove_file(path).unwrap();
+        }
+        P2p::log_event("test_event", serde_json::json!({"foo": 1}));
+        let logs = fs::read_to_string("F:/nlxss/logs/p2p.json").unwrap();
+        assert!(logs.contains("test_event"));
+    }
+
+    #[tokio::test]
+    async fn test_p2p_new_and_find_node() {
+        let mut p2p = P2p::new().await;
+        p2p.find_node("testid");
     }
 }

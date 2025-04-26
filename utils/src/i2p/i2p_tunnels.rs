@@ -119,7 +119,7 @@ impl Tunnel {
                 .map_err(|e| TunnelError::Network(e.to_string()))?;
             let dummy_mac_key = [0u8; 32];
             let mut response_buf = response_bytes.clone();
-            let response_packet = Packet::parse(&mut response_buf, &dummy_mac_key)
+            let response_packet = crate::headers::Packet::parse(&mut response_buf, &dummy_mac_key)
                 .map_err(|e| TunnelError::Packet(e.to_string()))?;
             if response_packet.header.packet_type != PacketType::Ack {
                 return Err(TunnelError::SessionFailed);

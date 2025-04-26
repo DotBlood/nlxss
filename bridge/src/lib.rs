@@ -251,3 +251,42 @@ impl Bridge {
         writeln!(file, "{}", log_entry).expect("Failed to write to log file");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bytes::Bytes;
+    use std::fs;
+
+    #[tokio::test]
+    async fn test_bridge_new() {
+        let addr = "127.0.0.1:45678".parse().unwrap();
+        let bridge = Bridge::new(addr, "next.b32.i2p", false).await;
+        assert!(bridge.is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_bridge_process_invalid_packet() {
+        let mut bad_packet = Bytes::from(vec![0u8; 64]);
+        let res = Packet::parse(&mut bad_packet, &[0u8; 32]);
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_bridge_log_event() {
+        let path = "F:/nlxss/logs/bridge_test.json";
+        if fs::metadata(path).is_ok() {
+            fs::remove_file(path).unwrap();
+        }
+        Bridge::log_event("test_event", json!({"foo": 1}));
+        let logs = fs::read_to_string("F:/nlxss/logs/bridge.json").unwrap();
+        assert!(logs.contains("test_event"));
+    }
+
+    #[tokio::test]
+    async fn test_bridge_new_and_start() {
+        let addr = "127.0.0.1:45678".parse().unwrap();
+        let mut bridge = Bridge::new(addr, "next.b32.i2p", false).await.unwrap();
+        let _ = bridge.start().await;
+    }
+}

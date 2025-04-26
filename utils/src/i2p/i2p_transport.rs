@@ -100,7 +100,7 @@ impl Tunnel {
         // TODO: Derive the correct MAC key based on handshake context
         let dummy_mac_key = [0u8; 32];
         let mut response_buf = response_bytes.clone();
-        let response_packet = Packet::parse(&mut response_buf, &dummy_mac_key)?; // Use Packet::parse
+        let response_packet = crate::headers::Packet::parse(&mut response_buf, &dummy_mac_key)?;
 
         if response_packet.header.packet_type != PacketType::Ack {
             return Err(TunnelError::SessionFailed);

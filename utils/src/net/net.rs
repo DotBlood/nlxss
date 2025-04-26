@@ -215,7 +215,7 @@ impl Ntcp2Transport {
         let mut file = OpenOptions::new()
             .append(true)
             .create(true)
-            .open("F:\\nlxss\\logs\\res.json")
+            .open("F:\\nlxss\\logs\\client.json")
             .expect("Failed to open log file");
         writeln!(file, "{}", log_entry).expect("Failed to write to log file");
     }

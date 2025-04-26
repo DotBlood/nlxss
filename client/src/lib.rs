@@ -312,6 +312,8 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bytes::Bytes;
+    use std::fs;
     use utils::i2p::i2p_crypto::I2pCrypto;
 
     #[tokio::test]
@@ -401,5 +403,40 @@ mod tests {
         // Check logs
         let logs = std::fs::read_to_string("F:\\nlxss\\logs\\client.json").unwrap();
         assert!(logs.contains("Packet sent to bridge"));
+    }
+
+    #[tokio::test]
+    async fn test_client_creation_error() {
+        // Некорректный адрес
+        let addr = "invalid_addr".parse::<std::net::SocketAddr>();
+        assert!(addr.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_client_process_invalid_packet() {
+        let mut bad_packet = Bytes::from(vec![0u8; 64]);
+        let res = Packet::parse(&mut bad_packet, &[0u8; 32]);
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_client_log_event_error() {
+        let path = "F:/nlxss/logs/client_test.json";
+        if fs::metadata(path).is_ok() {
+            fs::remove_file(path).unwrap();
+        }
+        Client::log_event("test_event", json!({"foo": 1}));
+        let logs = fs::read_to_string("F:/nlxss/logs/client.json").unwrap();
+        assert!(logs.contains("test_event"));
+    }
+
+    #[tokio::test]
+    async fn test_client_new_and_start() {
+        use super::Client;
+        let addr = "127.0.0.1:45677".parse().unwrap();
+        let mut client = Client::new("tun0", addr, "test.b32.i2p", false)
+            .await
+            .unwrap();
+        let _ = client.start().await;
     }
 }

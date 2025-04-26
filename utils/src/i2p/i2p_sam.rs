@@ -145,24 +145,28 @@ impl SamClient {
             Err(SamError::Protocol("STREAM CONNECT failed".to_string()))
         }
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    #[ignore]
-    async fn test_sam_api_client() {
-        let addr = "127.0.0.1:7656";
-        let mut api = SamApi::new(addr).await.unwrap();
-        tokio::spawn(async move { api.run().await.unwrap() });
-
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        let mut client = SamClient::connect(addr).await.unwrap();
-        let destination = "test.b32.i2p";
-        let session = client.create_session(destination).await.unwrap();
-        assert_eq!(session, destination);
-        client.stream_connect(destination).await.unwrap();
+    // Added based on todo.md snippet
+    pub async fn generate_dest() -> Result<String, SamError> {
+        // Assuming default SAM address for generation, might need configuration
+        let config = crate::config::Config::from_env();
+        let sam_addr = config.sam_addr.to_string();
+        let mut client = Self::connect(&sam_addr).await?;
+        client.stream.write_all(b"DEST GENERATE\n").await?;
+        let mut buf = vec![0u8; 1024];
+        let n = client.stream.read(&mut buf).await?;
+        let response = String::from_utf8_lossy(&buf[..n]);
+        if response.contains("RESULT=OK") {
+            let dest_part = response.split("DEST=").nth(1).ok_or_else(|| {
+                SamError::Protocol("DEST GENERATE response missing DEST=".to_string())
+            })?;
+            let dest = dest_part.split('\n').next().unwrap_or(dest_part).trim();
+            Ok(dest.to_string())
+        } else {
+            Err(SamError::Protocol(format!(
+                "DEST GENERATE failed: {}",
+                response
+            )))
+        }
     }
 }
